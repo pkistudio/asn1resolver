@@ -78,6 +78,7 @@ Package exports:
 ```sh
 npm ci
 npm test
+npm run test:package
 node app/server.js
 ```
 
@@ -89,6 +90,7 @@ service only serves static package files.
 
 ```sh
 npm test
+npm run test:package
 npm run check
 npm run audit:offline
 npm run pack:dry-run
@@ -96,7 +98,9 @@ npm run pack:dry-run
 
 See [the architecture notes](docs/architecture.md) and
 [the API specification](docs/api-specification.md) for the ownership and
-offline boundaries.
+offline boundaries. Release preparation is documented in
+[the release process](docs/releasing.md); the current candidate notes are in
+[the v0.1.0 release notes](docs/releases/v0.1.0.md).
 
 ## License
 
