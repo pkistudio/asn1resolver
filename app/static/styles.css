@@ -133,6 +133,15 @@ button:focus-visible {
   outline: none;
 }
 
+button:disabled,
+button:disabled:hover,
+button:disabled:focus-visible {
+  border-color: transparent;
+  opacity: 0.46;
+  background: transparent;
+  cursor: default;
+}
+
 select,
 textarea,
 input {
@@ -143,7 +152,7 @@ input {
 
 .ar-shell {
   display: grid;
-  grid-template-rows: auto auto minmax(220px, 1fr) 6px minmax(150px, 30vh) 6px minmax(86px, 156px) auto;
+  grid-template-rows: auto auto minmax(220px, 1fr) 6px minmax(150px, var(--ar-selected-height, 30vh)) 6px minmax(86px, var(--ar-log-height, 156px)) auto;
   width: 100%;
   height: 100%;
   min-width: 640px;
@@ -208,7 +217,7 @@ input {
 
 .ar-workspace {
   display: grid;
-  grid-template-columns: minmax(280px, 42%) 6px minmax(320px, 1fr);
+  grid-template-columns: minmax(280px, var(--ar-document-width, 42%)) 6px minmax(320px, 1fr);
   gap: 0;
   min-height: 0;
   overflow: hidden;
@@ -258,6 +267,41 @@ input {
   text-transform: none;
 }
 
+.ar-viewer-menu {
+  position: relative;
+  justify-content: flex-start;
+  overflow: visible;
+}
+
+.ar-menu-group {
+  position: relative;
+}
+
+.ar-submenu {
+  position: absolute;
+  z-index: 10;
+  top: calc(100% + 2px);
+  left: 0;
+  display: grid;
+  min-width: max-content;
+  border: 1px solid var(--ar-control-border);
+  border-radius: 3px;
+  padding: 3px;
+  background: var(--ar-dialog-panel);
+  box-shadow: 0 5px 16px rgb(15 23 42 / 20%);
+}
+
+.ar-submenu[hidden] {
+  display: none;
+}
+
+.ar-submenu button {
+  min-width: 100%;
+  padding: 5px 18px 5px 8px;
+  text-align: left;
+  white-space: nowrap;
+}
+
 .ar-scroll {
   flex: 1 1 auto;
   min-width: 0;
@@ -275,6 +319,8 @@ input {
   border: 1px solid transparent;
   border-radius: 3px;
   background: linear-gradient(90deg, transparent 0 2px, var(--ar-splitter) 2px 3px, transparent 3px 6px);
+  cursor: col-resize;
+  touch-action: none;
 }
 
 .ar-pane-divider {
@@ -282,6 +328,31 @@ input {
   border: 1px solid transparent;
   border-radius: 3px;
   background: linear-gradient(0deg, transparent 0 2px, var(--ar-splitter) 2px 3px, transparent 3px 6px);
+  cursor: row-resize;
+  touch-action: none;
+}
+
+.ar-workspace-divider:hover,
+.ar-workspace-divider:focus-visible,
+.ar-shell.ar-resizing-columns .ar-workspace-divider,
+.ar-pane-divider:hover,
+.ar-pane-divider:focus-visible,
+.ar-shell.ar-resizing-rows .ar-pane-divider {
+  border-color: var(--ar-hover-border);
+  background-color: var(--ar-hover-bg);
+  outline: none;
+}
+
+.ar-shell.ar-resizing-columns,
+.ar-shell.ar-resizing-columns * {
+  cursor: col-resize !important;
+  user-select: none;
+}
+
+.ar-shell.ar-resizing-rows,
+.ar-shell.ar-resizing-rows * {
+  cursor: row-resize !important;
+  user-select: none;
 }
 
 .ar-document-pane.ar-dragover {
@@ -527,6 +598,7 @@ input {
   line-height: 1.4;
 }
 
+.ar-about-dialog,
 .ar-corpus-dialog {
   width: min(760px, calc(100vw - 32px));
   max-height: calc(100vh - 32px);
@@ -537,10 +609,12 @@ input {
   background: transparent;
 }
 
+.ar-about-dialog::backdrop,
 .ar-corpus-dialog::backdrop {
   background: rgb(15 23 42 / 28%);
 }
 
+.ar-about-dialog > section,
 .ar-corpus-dialog > section {
   display: grid;
   gap: 8px;
@@ -551,6 +625,35 @@ input {
   padding: 14px;
   background: var(--ar-dialog-panel);
   box-shadow: var(--ar-shadow-dialog);
+}
+
+.ar-about-dialog {
+  width: min(380px, calc(100vw - 32px));
+}
+
+.ar-about-dialog > section {
+  gap: 12px;
+}
+
+.ar-about-dialog p {
+  margin: 0;
+}
+
+.ar-dialog-name {
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.ar-dialog-detail,
+.ar-dialog-description {
+  color: var(--ar-muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.ar-about-dialog form {
+  display: flex;
+  justify-content: flex-end;
 }
 
 .ar-corpus-dialog header,
@@ -631,7 +734,7 @@ input {
 
 @media (max-width: 760px) {
   .ar-shell {
-    grid-template-rows: auto auto minmax(260px, 1fr) 6px minmax(160px, 30vh) 6px minmax(86px, 180px) auto;
+    grid-template-rows: auto auto minmax(260px, 1fr) 6px minmax(160px, var(--ar-selected-height, 30vh)) 6px minmax(86px, var(--ar-log-height, 180px)) auto;
   }
 
   .ar-input-bar {
@@ -668,7 +771,7 @@ input {
 
 @media (max-height: 720px) {
   .ar-shell {
-    grid-template-rows: auto auto minmax(180px, 1fr) 6px minmax(110px, 24vh) 6px minmax(72px, 112px) auto;
+    grid-template-rows: auto auto minmax(180px, 1fr) 6px minmax(110px, var(--ar-selected-height, 24vh)) 6px minmax(72px, var(--ar-log-height, 112px)) auto;
   }
 
   .ar-selected-header,
