@@ -1,7 +1,9 @@
 'use strict';
 
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
 const http = require('node:http');
+const path = require('node:path');
 const test = require('node:test');
 const viewer = require('../app/static/asn1resolver.js');
 const { createServer, LOCAL_HOST } = require('../app/server.js');
@@ -11,6 +13,26 @@ test('the CommonJS viewer entry point is import-safe without a DOM', () => {
   assert.equal(viewer.core.VERSION, '0.1.0');
   assert.equal(viewer.autoInit(), null);
   assert.throws(() => viewer.init(), /requires a browser DOM/);
+});
+
+test('the viewer uses the ASN.1 Definition Sifter desktop presentation', () => {
+  const viewerSource = fs.readFileSync(path.join(__dirname, '..', 'app', 'static', 'asn1resolver.js'), 'utf8');
+  const styles = fs.readFileSync(path.join(__dirname, '..', 'app', 'static', 'styles.css'), 'utf8');
+
+  assert.match(viewerSource, /<nav class="ar-toolbar" aria-label="Application toolbar">/);
+  assert.match(viewerSource, /class="ar-workspace-divider"/);
+  assert.match(viewerSource, /class="ar-detail-pane" aria-label="Selected candidate details"/);
+  assert.match(viewerSource, /class="ar-log-pane" aria-label="Local API log"/);
+  assert.match(viewerSource, /id="arSelectedCandidateSummary"/);
+  assert.match(viewerSource, /aria-pressed="false"/);
+
+  assert.match(styles, /font-family: Tahoma, "MS UI Gothic", "Yu Gothic UI"/);
+  assert.match(styles, /grid-template-columns: minmax\(280px, 42%\) 6px minmax\(320px, 1fr\)/);
+  assert.match(styles, /--ar-chrome-glass:/);
+  assert.match(styles, /--ar-selection-border:/);
+  assert.match(styles, /\.ar-node:not\(\[open\]\) > summary::before/);
+  assert.match(styles, /\.ar-corpus-dialog > section/);
+  assert.doesNotMatch(styles, /https?:\/\//);
 });
 
 test('the viewer server binds to loopback and serves only local static assets', async (t) => {
@@ -35,6 +57,11 @@ test('the viewer server binds to loopback and serves only local static assets', 
   const vendor = await request(address.port, '/vendor/dereditor-core.js');
   assert.equal(vendor.statusCode, 200);
   assert.match(vendor.body, /DerEditorCore/);
+
+  const styles = await request(address.port, '/styles.css');
+  assert.equal(styles.statusCode, 200);
+  assert.match(styles.body, /--ar-chrome-glass:/);
+  assert.match(styles.body, /font-family: Tahoma/);
 
   const unknown = await request(address.port, '/package.json');
   assert.equal(unknown.statusCode, 404);
