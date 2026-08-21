@@ -1,0 +1,52 @@
+{
+  "name": "@pkistudio/asn1resolver",
+  "version": "0.1.0",
+  "description": "Local-only explainable ASN.1 definition candidate resolver built on DerEditor.",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/pkistudio/asn1resolver.git"
+  },
+  "main": "app/static/asn1resolver-core.js",
+  "exports": {
+    ".": "./app/static/asn1resolver-core.js",
+    "./core": "./app/static/asn1resolver-core.js",
+    "./viewer": "./app/static/asn1resolver.js",
+    "./styles.css": "./app/static/styles.css"
+  },
+  "files": [
+    "app/server.js",
+    "app/static",
+    "docs",
+    "scripts/audit-offline.js",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "check": "node --check app/static/asn1resolver-core.js && node --check app/static/asn1resolver.js && node --check app/server.js && node --check scripts/audit-offline.js",
+    "test": "node --test test/*.test.js",
+    "audit:offline": "node scripts/audit-offline.js",
+    "pack:dry-run": "npm pack --dry-run"
+  },
+  "dependencies": {
+    "@pkistudio/dereditor": "0.1.4"
+  },
+  "keywords": [
+    "asn1",
+    "der",
+    "ber",
+    "pki",
+    "resolver"
+  ],
+  "license": "MIT",
+  "directories": {
+    "doc": "docs",
+    "test": "test"
+  },
+  "devDependencies": {},
+  "author": "",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/pkistudio/asn1resolver/issues"
+  },
+  "homepage": "https://github.com/pkistudio/asn1resolver#readme"
+}
