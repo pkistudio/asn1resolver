@@ -8,6 +8,10 @@ const ROOT = path.resolve(__dirname, '..');
 const packageJson = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
 const dependencyNames = Object.keys(packageJson.dependencies || {});
 
+assert.ok(
+  !Object.hasOwn(packageJson, 'devDependencies') || Object.keys(packageJson.devDependencies).length > 0,
+  'package.json must omit an empty development dependency section'
+);
 assert.deepEqual(
   dependencyNames,
   ['@pkistudio/dereditor'],
@@ -41,6 +45,28 @@ for (const relativePath of runtimeFiles) {
 const lockPath = path.join(ROOT, 'package-lock.json');
 if (fs.existsSync(lockPath)) {
   const lock = JSON.parse(fs.readFileSync(lockPath, 'utf8'));
+  const lockRoot = lock.packages?.[''];
+  assert.ok(lockRoot, 'package-lock.json must contain root package metadata');
+  assert.equal(lock.name, packageJson.name, 'lockfile package name must match package.json');
+  assert.equal(lock.version, packageJson.version, 'lockfile package version must match package.json');
+  assert.equal(lockRoot.name, packageJson.name, 'lockfile root package name must match package.json');
+  assert.equal(lockRoot.version, packageJson.version, 'lockfile root package version must match package.json');
+  assert.equal(lockRoot.license, packageJson.license, 'lockfile root license must match package.json');
+  assert.deepEqual(
+    lockRoot.dependencies || {},
+    packageJson.dependencies || {},
+    'lockfile runtime dependencies must match package.json'
+  );
+  assert.equal(
+    Object.hasOwn(lockRoot, 'devDependencies'),
+    Object.hasOwn(packageJson, 'devDependencies'),
+    'lockfile and package.json must agree on whether development dependencies are declared'
+  );
+  assert.deepEqual(
+    lockRoot.devDependencies || {},
+    packageJson.devDependencies || {},
+    'lockfile development dependencies must match package.json'
+  );
   const installedPackages = Object.keys(lock.packages || {}).filter((name) => name.startsWith('node_modules/'));
   assert.deepEqual(installedPackages, ['node_modules/@pkistudio/dereditor']);
 } else {
