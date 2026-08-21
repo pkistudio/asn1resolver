@@ -99,8 +99,10 @@ npm run pack:dry-run
 See [the architecture notes](docs/architecture.md) and
 [the API specification](docs/api-specification.md) for the ownership and
 offline boundaries. Release preparation is documented in
-[the release process](docs/releasing.md); the current candidate notes are in
-[the v0.1.0 release notes](docs/releases/v0.1.0.md).
+[the release process](docs/release-process.md), with separate
+[npm publishing](docs/npm-publishing.md) and
+[GitHub prerequisite](docs/github-prerequisites.md) guides. The current notes
+are in [the v0.1.0 release notes](docs/releases/v0.1.0.md).
 
 ## License
 
