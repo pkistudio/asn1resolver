@@ -88,6 +88,7 @@
         elements.documentTree.innerHTML = `<p class="ar-empty ar-error">${escapeHtml(error.message)}</p>`;
         elements.candidates.innerHTML = '<p class="ar-empty">No candidates.</p>';
         elements.details.textContent = '';
+        elements.detailSummary.textContent = 'None';
         setStatus(elements.status, error.message, 'error');
         addLog('error', 'analysis failed', error.message);
         throw error;
@@ -147,9 +148,11 @@
       const button = event.target.closest('[data-selection-index]');
       if (!button || !state.report) return;
       state.selectedCandidate = state.candidateSelections[Number(button.dataset.selectionIndex)] || null;
-      renderCandidateDetails(elements.details, state.selectedCandidate, state.sourceName);
+      renderCandidateDetails(elements.details, elements.detailSummary, state.selectedCandidate, state.sourceName);
       for (const candidateButton of elements.candidates.querySelectorAll('[data-selection-index]')) {
-        candidateButton.classList.toggle('selected', candidateButton === button);
+        const selected = candidateButton === button;
+        candidateButton.classList.toggle('selected', selected);
+        candidateButton.setAttribute('aria-pressed', String(selected));
       }
     });
 
@@ -255,12 +258,12 @@
   function createShellMarkup(theme) {
     return `
       <main class="ar-shell" data-theme="${escapeHtml(theme)}">
-        <header class="ar-toolbar">
+        <nav class="ar-toolbar" aria-label="Application toolbar">
           <div class="ar-brand"><strong>ASN.1 Resolver</strong><span>v${VERSION}</span></div>
           <button id="arOpenButton" type="button">Open local file</button>
           <button id="arCorpusButton" type="button">Corpora</button>
           <button id="arSaveButton" type="button">Save report</button>
-        </header>
+        </nav>
         <section class="ar-input-bar" aria-label="Pasted ASN.1 input">
           <textarea id="arInputText" rows="2" spellcheck="false" placeholder="Paste PEM, headerless Base64, or HEX"></textarea>
           <select id="arInputFormat" aria-label="Input format">
@@ -271,42 +274,48 @@
           </select>
           <button id="arAnalyzeButton" type="button">Analyze locally</button>
         </section>
-        <section class="ar-workspace">
+        <section class="ar-workspace" aria-label="ASN.1 Resolver workspace">
           <section id="arDocumentPane" class="ar-pane ar-document-pane">
-            <h2>DER / TLV tree</h2>
+            <header class="ar-pane-menu"><h2>DER / TLV tree</h2></header>
             <div id="arDocumentTree" class="ar-scroll"><p class="ar-empty">Drop a local ASN.1 file here.</p></div>
           </section>
+          <div class="ar-workspace-divider" aria-hidden="true"></div>
           <section class="ar-pane ar-candidate-pane">
-            <h2>Definition candidates</h2>
+            <header class="ar-pane-menu"><h2>Candidates</h2></header>
             <div id="arCandidates" class="ar-scroll"><p class="ar-empty">No candidates yet.</p></div>
           </section>
-          <section class="ar-pane ar-detail-pane">
-            <h2>Selected candidate</h2>
-            <pre id="arDetails" class="ar-scroll"></pre>
-          </section>
-          <section class="ar-pane ar-log-pane">
-            <header><h2>Local API log</h2><button id="arClearLogButton" type="button">Clear</button></header>
-            <div id="arLog" class="ar-scroll"></div>
-          </section>
+        </section>
+        <div class="ar-pane-divider" aria-hidden="true"></div>
+        <section class="ar-detail-pane" aria-label="Selected candidate details">
+          <header class="ar-selected-header">
+            <strong>Selected candidate</strong>
+            <span id="arSelectedCandidateSummary">None</span>
+          </header>
+          <pre id="arDetails" class="ar-selected-detail">Select a candidate to inspect its evidence and diagnostics.</pre>
+        </section>
+        <div class="ar-pane-divider" aria-hidden="true"></div>
+        <section class="ar-log-pane" aria-label="Local API log">
+          <header class="ar-log-menu"><strong>Local API log</strong><button id="arClearLogButton" type="button">Clear</button></header>
+          <div id="arLog" class="ar-log"></div>
         </section>
         <footer id="arStatus" class="ar-status" role="status"></footer>
         <input id="arInputFile" type="file" accept=".der,.ber,.pem,.cer,.crt,.csr,.p7b,.p7c,.crl,.bin,.hex,text/plain,application/octet-stream" hidden>
-      </main>
-      <dialog id="arCorpusDialog" class="ar-corpus-dialog">
-        <section>
-          <header><div><h2>Local corpora</h2><p>Definitions stay in this browser session.</p></div><button id="arCloseCorpusButton" type="button">Close</button></header>
-          <div id="arCorpusList" class="ar-corpus-list"></div>
-          <label>Name<input id="arCorpusName" type="text" autocomplete="off"></label>
-          <label>ASN.1 definitions<textarea id="arCorpusSource" rows="12" spellcheck="false"></textarea></label>
-          <div class="ar-dialog-actions">
-            <button id="arCorpusFileButton" type="button">Read local definition file</button>
-            <button id="arResetCorporaButton" type="button">Reset</button>
-            <button id="arAddCorpusButton" type="button">Add corpus</button>
-          </div>
-          <p id="arCorpusStatus" class="ar-corpus-status" role="status"></p>
-          <input id="arCorpusFile" type="file" accept=".asn,.asn1,.txt,text/plain" hidden>
-        </section>
-      </dialog>`;
+        <dialog id="arCorpusDialog" class="ar-corpus-dialog">
+          <section>
+            <header><div><h2>Local corpora</h2><p>Definitions stay in this browser session.</p></div><button id="arCloseCorpusButton" type="button">Close</button></header>
+            <div id="arCorpusList" class="ar-corpus-list"></div>
+            <label>Name<input id="arCorpusName" type="text" autocomplete="off"></label>
+            <label>ASN.1 definitions<textarea id="arCorpusSource" rows="12" spellcheck="false"></textarea></label>
+            <div class="ar-dialog-actions">
+              <button id="arCorpusFileButton" type="button">Read local definition file</button>
+              <button id="arResetCorporaButton" type="button">Reset</button>
+              <button id="arAddCorpusButton" type="button">Add corpus</button>
+            </div>
+            <p id="arCorpusStatus" class="ar-corpus-status" role="status"></p>
+            <input id="arCorpusFile" type="file" accept=".asn,.asn1,.txt,text/plain" hidden>
+          </section>
+        </dialog>
+      </main>`;
   }
 
   function collectElements(mount) {
@@ -321,6 +330,7 @@
       inputFormat: get('#arInputFormat'), analyzeButton: get('#arAnalyzeButton'),
       documentPane: get('#arDocumentPane'), documentTree: get('#arDocumentTree'),
       candidates: get('#arCandidates'), details: get('#arDetails'), log: get('#arLog'),
+      detailSummary: get('#arSelectedCandidateSummary'),
       clearLogButton: get('#arClearLogButton'), status: get('#arStatus'),
       inputFile: get('#arInputFile'), corpusDialog: get('#arCorpusDialog'),
       closeCorpusButton: get('#arCloseCorpusButton'), corpusList: get('#arCorpusList'),
@@ -348,15 +358,18 @@
       return groups.join('');
     }).join('');
     const firstButton = elements.candidates.querySelector('[data-selection-index]');
-    if (firstButton) firstButton.classList.add('selected');
+    if (firstButton) {
+      firstButton.classList.add('selected');
+      firstButton.setAttribute('aria-pressed', 'true');
+    }
     if (!state.selectedCandidate) state.selectedCandidate = state.candidateSelections[0] || null;
-    renderCandidateDetails(elements.details, state.selectedCandidate, state.sourceName);
+    renderCandidateDetails(elements.details, elements.detailSummary, state.selectedCandidate, state.sourceName);
   }
 
   function renderCandidateGroup(label, candidates, state) {
     const buttons = candidates.map((candidate) => {
       const selectionIndex = state.candidateSelections.push(candidate) - 1;
-      return `<button type="button" class="ar-candidate" data-selection-index="${selectionIndex}">
+      return `<button type="button" class="ar-candidate" data-selection-index="${selectionIndex}" aria-pressed="false">
         <span><strong>${escapeHtml(candidate.moduleName)}.${escapeHtml(candidate.typeName)}</strong><small>${candidate.confidence}</small></span>
         <data value="${candidate.score}">${candidate.score.toFixed(4)}</data>
       </button>`;
@@ -378,11 +391,13 @@
     </details>`;
   }
 
-  function renderCandidateDetails(target, candidate, sourceName) {
+  function renderCandidateDetails(target, summary, candidate, sourceName) {
     if (!candidate) {
       target.textContent = 'Select a candidate.';
+      summary.textContent = 'None';
       return;
     }
+    summary.textContent = `${candidate.moduleName}.${candidate.typeName} · ${candidate.confidence} · ${Math.round(candidate.score * 100)}%`;
     target.textContent = JSON.stringify({ sourceName, ...candidate }, null, 2);
   }
 
