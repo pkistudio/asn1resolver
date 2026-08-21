@@ -18,12 +18,14 @@
     "app/static",
     "docs",
     "scripts/audit-offline.js",
+    "scripts/smoke-package.js",
     "README.md",
     "LICENSE"
   ],
   "scripts": {
-    "check": "node --check app/static/asn1resolver-core.js && node --check app/static/asn1resolver.js && node --check app/server.js && node --check scripts/audit-offline.js",
+    "check": "node --check app/static/asn1resolver-core.js && node --check app/static/asn1resolver.js && node --check app/server.js && node --check scripts/audit-offline.js && node --check scripts/smoke-package.js",
     "test": "node --test test/*.test.js",
+    "test:package": "node scripts/smoke-package.js",
     "audit:offline": "node scripts/audit-offline.js",
     "pack:dry-run": "npm pack --dry-run"
   },
