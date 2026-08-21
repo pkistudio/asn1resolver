@@ -42,7 +42,9 @@ Run `node app/server.js` for browser verification.
 - Keep resolver behavior deterministic and explainable; AI must not be required
   for parsing, scoring, or correctness.
 - Do not add runtime network access, remote OID lookup, telemetry, remote corpus
-  loading, document upload, or cross-window document transfer.
+  loading, document upload, or Resolver-owned cross-window messaging.
+- DerEditor's same-origin New Window actions may use short-lived local browser
+  storage to open selected DER in the same Viewer.
 - Keep all viewer assets local. The local Node.js server serves static files only.
 
 ## Conventions

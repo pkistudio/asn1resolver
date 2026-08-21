@@ -51,7 +51,6 @@
       editable: true,
       oidResolver: core.oidResolver
     });
-    const stopDerEditorBoundary = constrainDerEditorToLocalPane(derEditorInstance);
     const stopPaneResizers = initializePaneResizers(elements);
     let analysisSequence = 0;
     let pendingSourceName = '';
@@ -179,6 +178,7 @@
     derEditorInstance.root.addEventListener('drop', rememberDerEditorSource, true);
     const derEditorObserver = new root.MutationObserver(queueDerEditorSynchronization);
     derEditorObserver.observe(derEditorInstance.root, { childList: true, subtree: true });
+    queueDerEditorSynchronization();
 
     elements.aboutButton.addEventListener('click', () => {
       showDialog(elements.aboutDialog);
@@ -263,7 +263,6 @@
 
     const close = () => {
       derEditorObserver.disconnect();
-      stopDerEditorBoundary();
       derEditorInstance.close();
       stopPaneResizers();
       mount.innerHTML = '';
@@ -349,23 +348,6 @@
           </section>
         </dialog>
       </main>`;
-  }
-
-  function constrainDerEditorToLocalPane(instance) {
-    const blockedActions = '[data-node-action="send-new-window"], [data-node-action="send-new-window-extracted"]';
-    const style = root.document.createElement('style');
-    style.textContent = `${blockedActions} { display: none !important; }`;
-    instance.root.prepend(style);
-    const blockTransfer = (event) => {
-      if (!event.target.closest(blockedActions)) return;
-      event.preventDefault();
-      event.stopImmediatePropagation();
-    };
-    instance.root.addEventListener('click', blockTransfer, true);
-    return () => {
-      instance.root.removeEventListener('click', blockTransfer, true);
-      style.remove();
-    };
   }
 
   function getDerEditorDocumentBytes(instance) {

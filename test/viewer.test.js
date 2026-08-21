@@ -31,9 +31,9 @@ test('the viewer uses the PkiStudio desktop presentation', () => {
   assert.match(viewerSource, /oidResolver: core\.oidResolver/);
   assert.match(viewerSource, /new root\.MutationObserver/);
   assert.match(viewerSource, /instance\.getNodeBytes/);
-  assert.match(viewerSource, /const blockedActions = '\[data-node-action="send-new-window"\], \[data-node-action="send-new-window-extracted"\]'/);
-  assert.doesNotMatch(viewerSource, /blockedActions = '[^']*data-node-action="send-to"/);
-  for (const action of ['send-to', 'copy-tree', 'copy-hex']) {
+  assert.match(viewerSource, /derEditorObserver\.observe[\s\S]+queueDerEditorSynchronization\(\)/);
+  assert.doesNotMatch(viewerSource, /data-node-action="send-new-window"|constrainDerEditorToLocalPane/);
+  for (const action of ['send-to', 'send-new-window', 'send-new-window-extracted', 'copy-tree', 'copy-hex']) {
     assert.match(derEditorSource, new RegExp(`data-node-action="${action}"`));
   }
   for (const label of ['Load', 'Save', 'Close', 'Tools', 'Expand All', 'Collapse All', 'About']) {

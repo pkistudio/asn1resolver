@@ -102,6 +102,10 @@ assert.match(
 
 const viewerSource = fs.readFileSync(path.join(ROOT, 'app/static/asn1resolver.js'), 'utf8');
 assert.match(viewerSource, /oidResolver: core\.oidResolver/, 'DerEditor must use the local OID resolver');
-assert.match(viewerSource, /data-node-action="send-new-window"/, 'Resolver must constrain DerEditor new-window actions');
+assert.doesNotMatch(
+  viewerSource,
+  /data-node-action="send-new-window"/,
+  'Resolver must not override DerEditor same-origin new-window actions'
+);
 
-process.stdout.write('Offline audit passed: one dependency, constrained local DerEditor Viewer, local and Pages CSP, loopback server, and no resolver connection APIs.\n');
+process.stdout.write('Offline audit passed: one dependency, local DerEditor Viewer, local and Pages CSP, loopback server, and no resolver connection APIs.\n');

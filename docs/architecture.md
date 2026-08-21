@@ -79,16 +79,18 @@ Resolver-owned runtime application sources must not contain:
 - telemetry or analytics;
 - browser request, socket, event-stream, or beacon APIs;
 - absolute network resource URLs;
-- cross-window document messaging; or
-- a new-window transfer action.
+- cross-window document messaging.
 
 The browser application reads local files and clipboard text through DerEditor
 and keeps candidate reports in memory. Its Node.js service
 binds to `127.0.0.1`, accepts only `GET` and `HEAD`, and serves a fixed local
 static root plus the installed DerEditor Core, Viewer, and PkiStudio icon. It
 does not accept document data. Resolver supplies its bundled local OID resolver
-to DerEditor and hides and blocks DerEditor's optional new-window transfer
-actions.
+to DerEditor. DerEditor's optional New Window actions store only the selected
+DER bytes in same-origin browser storage, open the same local Viewer URL, and
+remove the temporary value when the new Viewer reads it. This path does not
+upload the document, make a network request, or expose a Resolver-owned
+cross-window API.
 
 The page Content Security Policy sets `connect-src 'none'` in both the local
 server response and the HTML document used by GitHub Pages. The
