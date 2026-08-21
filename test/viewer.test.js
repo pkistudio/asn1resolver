@@ -18,24 +18,23 @@ test('the CommonJS viewer entry point is import-safe without a DOM', () => {
 
 test('the viewer uses the PkiStudio desktop presentation', () => {
   const viewerSource = fs.readFileSync(path.join(__dirname, '..', 'app', 'static', 'asn1resolver.js'), 'utf8');
+  const derEditorSource = fs.readFileSync(require.resolve('@pkistudio/dereditor/viewer'), 'utf8');
   const styles = fs.readFileSync(path.join(__dirname, '..', 'app', 'static', 'styles.css'), 'utf8');
   const toolbar = viewerSource.match(/<nav class="ar-toolbar" aria-label="Application toolbar">[\s\S]*?<\/nav>/)?.[0] || '';
-  const documentMenu = viewerSource.match(/<nav class="ar-pane-menu ar-viewer-menu"[\s\S]*?<\/nav>/)?.[0] || '';
 
   assert.match(viewerSource, /<nav class="ar-toolbar" aria-label="Application toolbar">/);
   assert.match(toolbar, /<strong>ASN\.1 Resolver<\/strong>[\s\S]+>Corpora<\/button>[\s\S]+>About<\/button>/);
-  assert.doesNotMatch(documentMenu, /id="arAboutButton"/);
-  assert.match(viewerSource, />Load<\/button>/);
-  assert.match(viewerSource, />from File<\/button>/);
-  assert.match(viewerSource, />from Clipboard as PEM<\/button>/);
-  assert.match(viewerSource, />from Clipboard as HEX<\/button>/);
-  assert.match(viewerSource, />Save<\/button>/);
-  assert.match(viewerSource, />to File as JSON<\/button>/);
-  assert.match(viewerSource, />Close<\/button>/);
-  assert.match(viewerSource, />Tools<\/button>/);
-  assert.match(viewerSource, />Expand All<\/button>/);
-  assert.match(viewerSource, />Collapse All<\/button>/);
-  assert.match(viewerSource, />About<\/button>/);
+  assert.doesNotMatch(viewerSource, /ar-input-bar|arAnalyzeButton|Analyze locally|arDocumentTree/);
+  assert.match(viewerSource, /id="arDerEditorMount"/);
+  assert.match(viewerSource, /derEditorApi\.init\(\{/);
+  assert.match(viewerSource, /editable: true/);
+  assert.match(viewerSource, /oidResolver: core\.oidResolver/);
+  assert.match(viewerSource, /new root\.MutationObserver/);
+  assert.match(viewerSource, /instance\.getNodeBytes/);
+  assert.match(viewerSource, /data-node-action="send-new-window"/);
+  for (const label of ['Load', 'Save', 'Close', 'Tools', 'Expand All', 'Collapse All', 'About']) {
+    assert.match(derEditorSource, new RegExp(`>${label.replace(' ', '\\s')}<\\/button>`));
+  }
   assert.match(viewerSource, /class="ar-workspace-divider"/);
   assert.match(viewerSource, /role="separator"[^>]+aria-orientation="vertical"/);
   assert.match(viewerSource, /role="separator"[^>]+aria-orientation="horizontal"/);
@@ -50,11 +49,6 @@ test('the viewer uses the PkiStudio desktop presentation', () => {
   assert.match(viewerSource, /addEventListener\('keydown'/);
   assert.match(viewerSource, /decreaseKey: 'ArrowLeft'/);
   assert.match(viewerSource, /increaseKey: 'ArrowUp'/);
-  assert.match(viewerSource, /navigator\?\.clipboard/);
-  assert.match(viewerSource, /data-node-toggle/);
-  assert.match(viewerSource, /function toggleDocumentNode/);
-  assert.match(viewerSource, /function formatNodeDisplayValue/);
-  assert.match(viewerSource, /aria-expanded="true"/);
 
   assert.match(styles, /font-family: Tahoma, "MS UI Gothic", "Yu Gothic UI"/);
   assert.match(styles, /--ar-document-width/);
@@ -62,14 +56,9 @@ test('the viewer uses the PkiStudio desktop presentation', () => {
   assert.match(styles, /--ar-log-height/);
   assert.match(styles, /cursor: col-resize/);
   assert.match(styles, /cursor: row-resize/);
-  assert.match(styles, /\.ar-submenu\[hidden\]/);
   assert.match(styles, /--ar-chrome-glass:/);
   assert.match(styles, /--ar-selection-border:/);
-  assert.match(styles, /\.ar-node \.ar-node::before/);
-  assert.match(styles, /border-left: 1px dotted var\(--ar-tree-line\)/);
-  assert.match(styles, /\.ar-node-toggle \.ar-toggle-open/);
-  assert.match(styles, /\.ar-node-icon\.folder::after/);
-  assert.match(styles, /\.ar-node-icon\.leaf::before/);
+  assert.match(styles, /\.ar-dereditor-host/);
   assert.match(styles, /\.ar-corpus-dialog > section/);
   assert.doesNotMatch(styles, /https?:\/\//);
 });
@@ -92,11 +81,16 @@ test('the viewer server binds to loopback and serves only local static assets', 
   assert.match(index.body, /connect-src 'none'/);
   assert.match(index.body, /<link rel="icon" sizes="any" href="vendor\/pkistudio\.ico">/);
   assert.match(index.body, /vendor\/dereditor-core\.js/);
+  assert.match(index.body, /vendor\/dereditor\.js/);
   assert.doesNotMatch(index.body, /src="https?:/);
 
   const vendor = await request(address.port, '/vendor/dereditor-core.js');
   assert.equal(vendor.statusCode, 200);
   assert.match(vendor.body, /DerEditorCore/);
+
+  const vendorViewer = await request(address.port, '/vendor/dereditor.js');
+  assert.equal(vendorViewer.statusCode, 200);
+  assert.deepEqual(vendorViewer.bytes, fs.readFileSync(require.resolve('@pkistudio/dereditor/viewer')));
 
   const icon = await request(address.port, '/vendor/pkistudio.ico');
   assert.equal(icon.statusCode, 200);

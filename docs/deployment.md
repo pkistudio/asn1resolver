@@ -9,10 +9,10 @@ checks JavaScript syntax, enforces the offline boundary, and inspects the npm
 package.
 
 The project remains build-free. `npm run pages:prepare` deterministically
-copies the browser viewer, stylesheet, and Core into `dist`, then copies the
-browser entry point from the installed `@pkistudio/dereditor` package into
-`dist/vendor`. No bundler, transpiler, remote resource, or additional runtime
-dependency is introduced.
+copies the Resolver shell, stylesheet, and Core into `dist`, then copies the
+Core and Viewer browser entry points from the installed
+`@pkistudio/dereditor` package into `dist/vendor`. No bundler, transpiler,
+remote resource, or additional runtime dependency is introduced.
 
 Only the validated `dist` directory is uploaded as the Pages artifact. The
 deploy job publishes it to the `github-pages` environment, downloads every

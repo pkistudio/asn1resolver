@@ -49,10 +49,12 @@ schema model from another package. Browser assets from DerEditor are consumed
 only through its published package exports, including the PkiStudio application
 icon at `@pkistudio/dereditor/pkistudio.ico`.
 
-The browser document pane mirrors DerEditor's read-only tree interactions and
-presentation while rendering the repository-owned neutral TLV nodes. It does
-not mount DerEditor's editable viewer, so editor dialogs, remote OID fallback,
-and cross-window document actions do not enter the resolver runtime.
+The browser document pane mounts the editable Viewer from
+`@pkistudio/dereditor/viewer`. Resolver observes its rendered root nodes and
+reads their encoded bytes through the public `getNodeBytes()` API after loads or
+edits, then converts them back to repository-owned neutral TLV nodes for
+matching. DerEditor's local file, clipboard, save, edit, tree, Tools, Close, and
+About features remain owned by that dependency.
 
 ## Reference boundary
 
@@ -70,7 +72,7 @@ explicit design checkpoint before that repository is inspected.
 
 ## Local-only boundary
 
-Runtime application sources must not contain:
+Resolver-owned runtime application sources must not contain:
 
 - document or corpus upload;
 - remote OID resolution;
@@ -80,11 +82,13 @@ Runtime application sources must not contain:
 - cross-window document messaging; or
 - a new-window transfer action.
 
-The browser application reads local files with browser file APIs, accepts
-pasted text, and downloads reports with a local object URL. Its Node.js service
+The browser application reads local files and clipboard text through DerEditor
+and keeps candidate reports in memory. Its Node.js service
 binds to `127.0.0.1`, accepts only `GET` and `HEAD`, and serves a fixed local
-static root plus the installed DerEditor Core file and PkiStudio icon. It does
-not accept document data.
+static root plus the installed DerEditor Core, Viewer, and PkiStudio icon. It
+does not accept document data. Resolver supplies its bundled local OID resolver
+to DerEditor and hides and blocks DerEditor's optional new-window transfer
+actions.
 
 The page Content Security Policy sets `connect-src 'none'` in both the local
 server response and the HTML document used by GitHub Pages. The

@@ -81,13 +81,25 @@ const indexSource = fs.readFileSync(path.join(ROOT, 'app/static/index.html'), 'u
 assert.match(indexSource, /http-equiv="Content-Security-Policy"/, 'Pages HTML must embed its CSP');
 assert.match(indexSource, /connect-src 'none'/, 'Pages CSP must prohibit browser connections');
 assert.match(indexSource, /href="vendor\/pkistudio\.ico"/, 'viewer must use the local PkiStudio icon');
+assert.match(indexSource, /src="vendor\/dereditor\.js"/, 'viewer must load the local DerEditor Viewer');
 
 const pkistudioIcon = require.resolve('@pkistudio/dereditor/pkistudio.ico');
+const derEditorViewer = require.resolve('@pkistudio/dereditor/viewer');
 assert.ok(fs.statSync(pkistudioIcon).isFile(), 'PkiStudio icon must resolve through the DerEditor package export');
+assert.ok(fs.statSync(derEditorViewer).isFile(), 'DerEditor Viewer must resolve through its package export');
 assert.match(
   serverSource,
   /require\.resolve\('@pkistudio\/dereditor\/pkistudio\.ico'\)/,
   'local server must source the PkiStudio icon through the DerEditor package export'
 );
+assert.match(
+  serverSource,
+  /require\.resolve\('@pkistudio\/dereditor\/viewer'\)/,
+  'local server must source the DerEditor Viewer through its package export'
+);
 
-process.stdout.write('Offline audit passed: one dependency, local DerEditor assets, local and Pages CSP, loopback server, and no runtime connection APIs.\n');
+const viewerSource = fs.readFileSync(path.join(ROOT, 'app/static/asn1resolver.js'), 'utf8');
+assert.match(viewerSource, /oidResolver: core\.oidResolver/, 'DerEditor must use the local OID resolver');
+assert.match(viewerSource, /data-node-action="send-new-window"/, 'Resolver must constrain DerEditor new-window actions');
+
+process.stdout.write('Offline audit passed: one dependency, constrained local DerEditor Viewer, local and Pages CSP, loopback server, and no resolver connection APIs.\n');
