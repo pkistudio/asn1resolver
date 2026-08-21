@@ -153,6 +153,7 @@ END
 
     const installedEntry = fs.realpathSync(consumerRequire.resolve('@pkistudio/asn1resolver'));
     const installedDerEditorEntry = fs.realpathSync(consumerRequire.resolve('@pkistudio/dereditor'));
+    const installedPkiStudioIcon = fs.realpathSync(consumerRequire.resolve('@pkistudio/dereditor/pkistudio.ico'));
     assert.ok(
       installedEntry.startsWith(`${fs.realpathSync(consumerRoot)}${path.sep}`),
       'the smoke test must load the installed tarball instead of the working tree'
@@ -161,8 +162,13 @@ END
       installedDerEditorEntry.startsWith(`${fs.realpathSync(consumerRoot)}${path.sep}`),
       'the installed package must resolve its own DerEditor dependency'
     );
+    assert.ok(
+      installedPkiStudioIcon.startsWith(`${fs.realpathSync(consumerRoot)}${path.sep}`),
+      'the installed DerEditor dependency must expose its PkiStudio icon'
+    );
+    assert.ok(fs.statSync(installedPkiStudioIcon).size > 0, 'the installed PkiStudio icon must not be empty');
 
-    process.stdout.write('Package smoke test passed: packed files, installed exports, and DerEditor-backed parsing.\n');
+    process.stdout.write('Package smoke test passed: packed files, installed exports and icon, and DerEditor-backed parsing.\n');
   } finally {
     fs.rmSync(temporaryRoot, { recursive: true, force: true, maxRetries: 3 });
   }

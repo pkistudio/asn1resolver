@@ -6,11 +6,13 @@ const path = require('node:path');
 
 const STATIC_ROOT = path.resolve(__dirname, 'static');
 const DEREDITOR_CORE = require.resolve('@pkistudio/dereditor');
+const PKISTUDIO_ICON = require.resolve('@pkistudio/dereditor/pkistudio.ico');
 const LOCAL_HOST = '127.0.0.1';
 
 const MIME_TYPES = Object.freeze({
   '.css': 'text/css; charset=utf-8',
   '.html': 'text/html; charset=utf-8',
+  '.ico': 'image/x-icon',
   '.js': 'text/javascript; charset=utf-8',
   '.json': 'application/json; charset=utf-8'
 });
@@ -60,6 +62,7 @@ function createServer() {
 
 function resolvePublicPath(pathname) {
   if (pathname === '/vendor/dereditor-core.js') return DEREDITOR_CORE;
+  if (pathname === '/vendor/pkistudio.ico') return PKISTUDIO_ICON;
   const localName = pathname === '/' ? 'index.html' : decodeURIComponent(pathname).replace(/^\/+/, '');
   const candidate = path.resolve(STATIC_ROOT, localName);
   if (candidate !== STATIC_ROOT && !candidate.startsWith(`${STATIC_ROOT}${path.sep}`)) return null;
