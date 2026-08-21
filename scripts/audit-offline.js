@@ -76,10 +76,12 @@ if (fs.existsSync(lockPath)) {
 const serverSource = fs.readFileSync(path.join(ROOT, 'app/server.js'), 'utf8');
 assert.match(serverSource, /const LOCAL_HOST = '127\.0\.0\.1'/, 'local viewer server must bind to loopback');
 assert.match(serverSource, /connect-src 'none'/, 'viewer CSP must prohibit browser connections');
+assert.match(serverSource, /style-src 'self' 'unsafe-inline'/, 'viewer CSP must allow DerEditor Shadow DOM styles');
 
 const indexSource = fs.readFileSync(path.join(ROOT, 'app/static/index.html'), 'utf8');
 assert.match(indexSource, /http-equiv="Content-Security-Policy"/, 'Pages HTML must embed its CSP');
 assert.match(indexSource, /connect-src 'none'/, 'Pages CSP must prohibit browser connections');
+assert.match(indexSource, /style-src 'self' 'unsafe-inline'/, 'Pages CSP must allow DerEditor Shadow DOM styles');
 assert.match(indexSource, /href="vendor\/pkistudio\.ico"/, 'viewer must use the local PkiStudio icon');
 assert.match(indexSource, /src="vendor\/dereditor\.js"/, 'viewer must load the local DerEditor Viewer');
 

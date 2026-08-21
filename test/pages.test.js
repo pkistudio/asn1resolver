@@ -25,6 +25,7 @@ test('Pages artifact contains only local viewer assets and DerEditor', (t) => {
   const index = fs.readFileSync(path.join(outputRoot, 'index.html'), 'utf8');
   assert.match(index, /http-equiv="Content-Security-Policy"/);
   assert.match(index, /connect-src 'none'/);
+  assert.match(index, /style-src 'self' 'unsafe-inline'/);
   assert.match(index, /<link rel="icon" sizes="any" href="vendor\/pkistudio\.ico">/);
   assert.doesNotMatch(index, /(?:src|href)="https?:/);
 

@@ -31,8 +31,10 @@ commit has a successful `github-pages` deployment.
 GitHub Pages cannot provide this project's local server headers, so
 `app/static/index.html` embeds the same Content Security Policy. In particular,
 `connect-src 'none'` prevents the deployed viewer from making browser network
-connections. All scripts and styles use relative paths and are included in the
-artifact. Files selected in the viewer remain browser-local and are never sent
+connections. `style-src` permits the inline Shadow DOM stylesheet required by
+DerEditor, while `script-src` remains restricted to local files. All scripts
+and external styles use relative paths and are included in the artifact. Files
+selected in the viewer remain browser-local and are never sent
 to the Pages host.
 
 The Pages workflow scans the complete runtime artifact for remote URL and

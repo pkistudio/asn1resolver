@@ -77,8 +77,10 @@ test('the viewer server binds to loopback and serves only local static assets', 
   const index = await request(address.port, '/');
   assert.equal(index.statusCode, 200);
   assert.match(index.headers['content-security-policy'], /connect-src 'none'/);
+  assert.match(index.headers['content-security-policy'], /style-src 'self' 'unsafe-inline'/);
   assert.match(index.body, /http-equiv="Content-Security-Policy"/);
   assert.match(index.body, /connect-src 'none'/);
+  assert.match(index.body, /style-src 'self' 'unsafe-inline'/);
   assert.match(index.body, /<link rel="icon" sizes="any" href="vendor\/pkistudio\.ico">/);
   assert.match(index.body, /vendor\/dereditor-core\.js/);
   assert.match(index.body, /vendor\/dereditor\.js/);

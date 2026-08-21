@@ -92,6 +92,8 @@ actions.
 
 The page Content Security Policy sets `connect-src 'none'` in both the local
 server response and the HTML document used by GitHub Pages. The
+`style-src` directive permits inline CSS because the published DerEditor Viewer
+mounts its stylesheet inside Shadow DOM; inline scripts remain prohibited. The
 `scripts/audit-offline.js` check independently scans runtime sources and the
 dependency lockfile for violations. Pages packaging copies only local viewer
 assets, the installed DerEditor browser entry point, and the icon resolved from
