@@ -16,18 +16,24 @@ test('Pages artifact contains only local viewer assets and DerEditor', (t) => {
 
   const expectedPaths = new Set([
     ...PUBLIC_FILES,
-    path.join('vendor', 'dereditor-core.js')
+    path.join('vendor', 'dereditor-core.js'),
+    path.join('vendor', 'pkistudio.ico')
   ]);
   assert.deepEqual(new Set(listFiles(outputRoot)), expectedPaths);
 
   const index = fs.readFileSync(path.join(outputRoot, 'index.html'), 'utf8');
   assert.match(index, /http-equiv="Content-Security-Policy"/);
   assert.match(index, /connect-src 'none'/);
+  assert.match(index, /<link rel="icon" sizes="any" href="vendor\/pkistudio\.ico">/);
   assert.doesNotMatch(index, /(?:src|href)="https?:/);
 
   const deployedDerEditor = fs.readFileSync(path.join(outputRoot, 'vendor', 'dereditor-core.js'));
   const installedDerEditor = fs.readFileSync(require.resolve('@pkistudio/dereditor'));
   assert.deepEqual(deployedDerEditor, installedDerEditor);
+
+  const deployedIcon = fs.readFileSync(path.join(outputRoot, 'vendor', 'pkistudio.ico'));
+  const installedIcon = fs.readFileSync(require.resolve('@pkistudio/dereditor/pkistudio.ico'));
+  assert.deepEqual(deployedIcon, installedIcon);
   assert.throws(() => preparePages(outputRoot), /output already exists/);
 });
 

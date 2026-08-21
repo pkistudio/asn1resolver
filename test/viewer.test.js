@@ -77,12 +77,18 @@ test('the viewer server binds to loopback and serves only local static assets', 
   assert.match(index.headers['content-security-policy'], /connect-src 'none'/);
   assert.match(index.body, /http-equiv="Content-Security-Policy"/);
   assert.match(index.body, /connect-src 'none'/);
+  assert.match(index.body, /<link rel="icon" sizes="any" href="vendor\/pkistudio\.ico">/);
   assert.match(index.body, /vendor\/dereditor-core\.js/);
   assert.doesNotMatch(index.body, /src="https?:/);
 
   const vendor = await request(address.port, '/vendor/dereditor-core.js');
   assert.equal(vendor.statusCode, 200);
   assert.match(vendor.body, /DerEditorCore/);
+
+  const icon = await request(address.port, '/vendor/pkistudio.ico');
+  assert.equal(icon.statusCode, 200);
+  assert.equal(icon.headers['content-type'], 'image/x-icon');
+  assert.deepEqual(icon.bytes, fs.readFileSync(require.resolve('@pkistudio/dereditor/pkistudio.ico')));
 
   const styles = await request(address.port, '/styles.css');
   assert.equal(styles.statusCode, 200);
@@ -101,11 +107,15 @@ function request(port, pathname, method = 'GET') {
     const call = http.request({ host: LOCAL_HOST, port, path: pathname, method }, (response) => {
       const chunks = [];
       response.on('data', (chunk) => chunks.push(chunk));
-      response.on('end', () => resolve({
-        statusCode: response.statusCode,
-        headers: response.headers,
-        body: Buffer.concat(chunks).toString('utf8')
-      }));
+      response.on('end', () => {
+        const bytes = Buffer.concat(chunks);
+        resolve({
+          statusCode: response.statusCode,
+          headers: response.headers,
+          body: bytes.toString('utf8'),
+          bytes
+        });
+      });
     });
     call.once('error', reject);
     call.end();
