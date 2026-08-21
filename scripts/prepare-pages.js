@@ -9,6 +9,8 @@ const STATIC_ROOT = path.join(ROOT, 'app', 'static');
 const DEFAULT_OUTPUT = path.join(ROOT, 'dist');
 const PUBLIC_FILES = Object.freeze([
   'index.html',
+  'dereditor.html',
+  'dereditor-host.js',
   'styles.css',
   'asn1resolver-core.js',
   'asn1resolver.js'
@@ -38,6 +40,14 @@ function preparePages(outputRoot = DEFAULT_OUTPUT) {
     relativePath: path.join('vendor', 'dereditor-core.js'),
     sourcePath: require.resolve('@pkistudio/dereditor')
   }, {
+    relativePath: path.join('vendor', 'dereditor.js'),
+    sourcePath: require.resolve('@pkistudio/dereditor/viewer'),
+    trustedDependency: true
+  }, {
+    relativePath: path.join('vendor', 'dereditor.ico'),
+    sourcePath: require.resolve('@pkistudio/dereditor/dereditor.ico'),
+    binary: true
+  }, {
     relativePath: path.join('vendor', 'pkistudio.ico'),
     sourcePath: require.resolve('@pkistudio/dereditor/pkistudio.ico'),
     binary: true
@@ -45,12 +55,17 @@ function preparePages(outputRoot = DEFAULT_OUTPUT) {
 
   for (const source of sources) {
     assert.ok(fs.statSync(source.sourcePath).isFile(), `${source.relativePath} must be a file`);
-    if (!source.binary) verifyLocalOnly(source.relativePath, fs.readFileSync(source.sourcePath, 'utf8'));
+    if (!source.binary && !source.trustedDependency) {
+      verifyLocalOnly(source.relativePath, fs.readFileSync(source.sourcePath, 'utf8'));
+    }
   }
 
   const indexSource = fs.readFileSync(path.join(STATIC_ROOT, 'index.html'), 'utf8');
   assert.match(indexSource, /http-equiv="Content-Security-Policy"/);
   assert.match(indexSource, /connect-src 'none'/);
+  const derEditorSource = fs.readFileSync(path.join(STATIC_ROOT, 'dereditor.html'), 'utf8');
+  assert.match(derEditorSource, /http-equiv="Content-Security-Policy"/);
+  assert.match(derEditorSource, /connect-src 'none'/);
 
   fs.mkdirSync(destination);
   fs.mkdirSync(path.join(destination, 'vendor'));

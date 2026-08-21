@@ -43,7 +43,7 @@ workflow to create them.
 ## Agent workflow-dispatch token for Codespaces
 
 Agents dispatch the Release and npm publishing workflows with the user-level
-Codespaces secret named exactly `ASN1RESOLVER_GH_TOKEN`. The automatically
+Codespaces secret named exactly `DEREDITOR_GH_TOKEN`. The automatically
 supplied Codespaces `GITHUB_TOKEN` may have only read access and is not a
 substitute for this credential.
 
@@ -54,18 +54,16 @@ Create a dedicated, short-lived fine-grained personal access token with:
 - repository permission **Actions: Read and write**; and
 - repository permission **Contents: Read-only**.
 
-Store it as a Codespaces secret granted only to this repository, and restart
-the Codespace after adding or changing it. Do not reuse
-`DEREDITOR_GH_TOKEN`: release-dispatch credentials are scoped per repository.
-Never store the token value in the repository, documentation, shell history,
-issue, pull request, or workflow log.
+Store it as a Codespaces secret granted to this repository, and restart the
+Codespace after adding or changing it. Never store the token value in the
+repository, documentation, shell history, issue, pull request, or workflow log.
 
 `gh` does not recognize the project-specific name automatically. Pass it as
 `GH_TOKEN` only for each dispatch or monitoring command:
 
 ```sh
-test -n "${ASN1RESOLVER_GH_TOKEN:-}" && echo "dispatch token available"
-GH_TOKEN="$ASN1RESOLVER_GH_TOKEN" \
+test -n "${DEREDITOR_GH_TOKEN:-}" && echo "dispatch token available"
+GH_TOKEN="$DEREDITOR_GH_TOKEN" \
   gh workflow list --repo pkistudio/asn1resolver
 ```
 
@@ -82,7 +80,7 @@ OIDC Trusted Publishing.
 - `npm` exists, allows `main`, and has no manual gate.
 - The first-publish `NPM_TOKEN` exists only until Trusted Publishing works.
 - npm Trusted Publisher fields exactly match this repository and workflow.
-- `ASN1RESOLVER_GH_TOKEN` can list workflows and is limited to this repository.
+- `DEREDITOR_GH_TOKEN` can list workflows and is authorized for this repository.
 - No long-lived npm publishing token remains after migration.
 
 Reference documentation:

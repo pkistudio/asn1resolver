@@ -9,10 +9,10 @@ checks JavaScript syntax, enforces the offline boundary, and inspects the npm
 package.
 
 The project remains build-free. `npm run pages:prepare` deterministically
-copies the browser viewer, stylesheet, and Core into `dist`, then copies the
-browser entry point from the installed `@pkistudio/dereditor` package into
-`dist/vendor`. No bundler, transpiler, remote resource, or additional runtime
-dependency is introduced.
+copies the Resolver shell, standalone DerEditor host page, and Core into `dist`,
+then copies the Core, Viewer browser entry point, and icons from the installed
+`@pkistudio/dereditor` package into `dist/vendor`. No bundler, transpiler,
+remote resource, or additional runtime dependency is introduced.
 
 Only the validated `dist` directory is uploaded as the Pages artifact. The
 deploy job publishes it to the `github-pages` environment, downloads every
@@ -29,11 +29,13 @@ commit has a successful `github-pages` deployment.
 ## Local-only policy on Pages
 
 GitHub Pages cannot provide this project's local server headers, so
-`app/static/index.html` embeds the same Content Security Policy. In particular,
-`connect-src 'none'` prevents the deployed viewer from making browser network
-connections. All scripts and styles use relative paths and are included in the
-artifact. Files selected in the viewer remain browser-local and are never sent
-to the Pages host.
+`app/static/index.html` and `app/static/dereditor.html` embed the same Content
+Security Policy. In particular, `connect-src 'none'` prevents the deployed
+viewers from making browser network connections. `style-src` permits the inline
+Shadow DOM stylesheet required by DerEditor, while `script-src` remains
+restricted to local files. All scripts and external styles use relative paths
+and are included in the artifact. Files selected in either viewer remain
+browser-local and are never sent to the Pages host.
 
 The Pages workflow scans the complete runtime artifact for remote URL and
 transport APIs before deployment. The scan and CSP protect the architectural

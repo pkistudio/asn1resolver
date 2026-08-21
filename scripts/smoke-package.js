@@ -77,6 +77,8 @@ async function main() {
       'app/server.js',
       'app/static/asn1resolver-core.js',
       'app/static/asn1resolver.js',
+      'app/static/dereditor-host.js',
+      'app/static/dereditor.html',
       'app/static/index.html',
       'app/static/styles.css',
       'docs/api-specification.md',

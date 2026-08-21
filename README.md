@@ -10,13 +10,14 @@ The resolver and its standalone viewer run locally. Document bytes, ASN.1
 definitions, candidate reports, and OID lookups are not sent to a remote
 service.
 
-Current version: 0.1.1
+Current version: 0.1.2
 
 ## Independence
 
 `@pkistudio/dereditor` is the only PkiStudio runtime dependency. ASN.1 Resolver
 owns its neutral TLV contract, schema model, ASN.1 definition parser, matching
-logic, built-in PKI corpus, reports, and viewer. It does not depend on
+logic, built-in PKI corpus, reports, and Resolver shell. Its document pane mounts
+the Viewer exported by DerEditor. It does not depend on
 PkiStudioJS, ASN.1 Instance Builder, DerBuilder, a remote OID service, or an AI
 model.
 
@@ -82,12 +83,14 @@ npm run test:package
 node app/server.js
 ```
 
-Open `http://localhost:8080/`. Files, pasted input, local ASN.1 corpora, OID
-resolution, and downloaded reports remain on the local machine. The Node.js
+Open `http://localhost:8080/`. Files, pasted input, local ASN.1 corpora, and OID
+resolution remain on the local machine. The Node.js
 service only serves static package files. The viewer favicon uses the PkiStudio
-icon published by the installed DerEditor package. The document pane provides
-the same Load, Save, Close, Tools, and About menu pattern as ASN.1 Definition
-Sifter. Drag the pane separators, or focus one and use the arrow, Home, and End
+icon published by the installed DerEditor package. The document pane is the
+editable DerEditor Viewer, including its Load, Save, Close, Tools, and About
+menus. Resolver candidates refresh after DerEditor loads or changes a document.
+Corpora and Resolver About are available beside the application name in the top
+toolbar. Drag the pane separators, or focus one and use the arrow, Home, and End
 keys, to resize the document, selected-candidate, and local-log areas.
 
 The same local-only viewer is deployed to

@@ -1,6 +1,6 @@
 # ASN.1 Resolver Architecture
 
-Version: 0.1.1
+Version: 0.1.2
 
 ## Purpose
 
@@ -49,6 +49,13 @@ schema model from another package. Browser assets from DerEditor are consumed
 only through its published package exports, including the PkiStudio application
 icon at `@pkistudio/dereditor/pkistudio.ico`.
 
+The browser document pane mounts the editable Viewer from
+`@pkistudio/dereditor/viewer`. Resolver observes its rendered root nodes and
+reads their encoded bytes through the public `getNodeBytes()` API after loads or
+edits, then converts them back to repository-owned neutral TLV nodes for
+matching. DerEditor's local file, clipboard, save, edit, tree, Tools, Close, and
+About features remain owned by that dependency.
+
 ## Reference boundary
 
 The candidate behavior and report shape use
@@ -65,29 +72,36 @@ explicit design checkpoint before that repository is inspected.
 
 ## Local-only boundary
 
-Runtime application sources must not contain:
+Resolver-owned runtime application sources must not contain:
 
 - document or corpus upload;
 - remote OID resolution;
 - telemetry or analytics;
 - browser request, socket, event-stream, or beacon APIs;
 - absolute network resource URLs;
-- cross-window document messaging; or
-- a new-window transfer action.
+- cross-window document messaging.
 
-The browser application reads local files with browser file APIs, accepts
-pasted text, and downloads reports with a local object URL. Its Node.js service
+The browser application reads local files and clipboard text through DerEditor
+and keeps candidate reports in memory. Its Node.js service
 binds to `127.0.0.1`, accepts only `GET` and `HEAD`, and serves a fixed local
-static root plus the installed DerEditor Core file and PkiStudio icon. It does
-not accept document data.
+static root plus the installed DerEditor Core, Viewer, and PkiStudio icon. It
+does not accept document data. Resolver supplies its bundled local OID resolver
+to DerEditor. DerEditor's optional New Window actions store only the selected
+DER bytes in same-origin browser storage, open the local standalone DerEditor
+Viewer, and remove the temporary value when that Viewer reads it. The standalone
+page supplies the same bundled OID resolver and contains no Resolver shell or
+candidate analysis. This path does not upload the document, make a network
+request, or expose a Resolver-owned cross-window API.
 
 The page Content Security Policy sets `connect-src 'none'` in both the local
 server response and the HTML document used by GitHub Pages. The
+`style-src` directive permits inline CSS because the published DerEditor Viewer
+mounts its stylesheet inside Shadow DOM; inline scripts remain prohibited. The
 `scripts/audit-offline.js` check independently scans runtime sources and the
 dependency lockfile for violations. Pages packaging copies only local viewer
-assets, the installed DerEditor browser entry point, and the icon resolved from
-DerEditor's public package export; it does not introduce a build system or new
-runtime ownership.
+assets, the standalone DerEditor host, the installed DerEditor browser entry
+point, and icons resolved from DerEditor's public package exports; it does not
+introduce a build system or new runtime ownership.
 
 ## Schema model
 

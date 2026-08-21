@@ -6,6 +6,8 @@ const path = require('node:path');
 
 const STATIC_ROOT = path.resolve(__dirname, 'static');
 const DEREDITOR_CORE = require.resolve('@pkistudio/dereditor');
+const DEREDITOR_VIEWER = require.resolve('@pkistudio/dereditor/viewer');
+const DEREDITOR_ICON = require.resolve('@pkistudio/dereditor/dereditor.ico');
 const PKISTUDIO_ICON = require.resolve('@pkistudio/dereditor/pkistudio.ico');
 const LOCAL_HOST = '127.0.0.1';
 
@@ -62,6 +64,8 @@ function createServer() {
 
 function resolvePublicPath(pathname) {
   if (pathname === '/vendor/dereditor-core.js') return DEREDITOR_CORE;
+  if (pathname === '/vendor/dereditor.js') return DEREDITOR_VIEWER;
+  if (pathname === '/vendor/dereditor.ico') return DEREDITOR_ICON;
   if (pathname === '/vendor/pkistudio.ico') return PKISTUDIO_ICON;
   const localName = pathname === '/' ? 'index.html' : decodeURIComponent(pathname).replace(/^\/+/, '');
   const candidate = path.resolve(STATIC_ROOT, localName);
@@ -81,7 +85,7 @@ function sendText(response, status, text) {
 function securityHeaders(headers) {
   return {
     ...headers,
-    'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'",
+    'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'",
     'Referrer-Policy': 'no-referrer',
     'X-Content-Type-Options': 'nosniff',
     'X-Frame-Options': 'DENY'

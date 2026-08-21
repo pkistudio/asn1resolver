@@ -16,22 +16,30 @@ test('the CommonJS viewer entry point is import-safe without a DOM', () => {
   assert.throws(() => viewer.init(), /requires a browser DOM/);
 });
 
-test('the viewer uses the ASN.1 Definition Sifter desktop presentation', () => {
+test('the viewer uses the PkiStudio desktop presentation', () => {
   const viewerSource = fs.readFileSync(path.join(__dirname, '..', 'app', 'static', 'asn1resolver.js'), 'utf8');
+  const derEditorSource = fs.readFileSync(require.resolve('@pkistudio/dereditor/viewer'), 'utf8');
   const styles = fs.readFileSync(path.join(__dirname, '..', 'app', 'static', 'styles.css'), 'utf8');
+  const toolbar = viewerSource.match(/<nav class="ar-toolbar" aria-label="Application toolbar">[\s\S]*?<\/nav>/)?.[0] || '';
 
   assert.match(viewerSource, /<nav class="ar-toolbar" aria-label="Application toolbar">/);
-  assert.match(viewerSource, />Load<\/button>/);
-  assert.match(viewerSource, />from File<\/button>/);
-  assert.match(viewerSource, />from Clipboard as PEM<\/button>/);
-  assert.match(viewerSource, />from Clipboard as HEX<\/button>/);
-  assert.match(viewerSource, />Save<\/button>/);
-  assert.match(viewerSource, />to File as JSON<\/button>/);
-  assert.match(viewerSource, />Close<\/button>/);
-  assert.match(viewerSource, />Tools<\/button>/);
-  assert.match(viewerSource, />Expand All<\/button>/);
-  assert.match(viewerSource, />Collapse All<\/button>/);
-  assert.match(viewerSource, />About<\/button>/);
+  assert.match(toolbar, /<strong>ASN\.1 Resolver<\/strong>[\s\S]+>Corpora<\/button>[\s\S]+>About<\/button>/);
+  assert.doesNotMatch(viewerSource, /ar-input-bar|arAnalyzeButton|Analyze locally|arDocumentTree/);
+  assert.match(viewerSource, /id="arDerEditorMount"/);
+  assert.match(viewerSource, /derEditorApi\.init\(\{/);
+  assert.match(viewerSource, /editable: true/);
+  assert.match(viewerSource, /oidResolver: core\.oidResolver/);
+  assert.match(viewerSource, /newWindowUrl: 'dereditor\.html'/);
+  assert.match(viewerSource, /new root\.MutationObserver/);
+  assert.match(viewerSource, /instance\.getNodeBytes/);
+  assert.match(viewerSource, /derEditorObserver\.observe[\s\S]+queueDerEditorSynchronization\(\)/);
+  assert.doesNotMatch(viewerSource, /data-node-action="send-new-window"|constrainDerEditorToLocalPane/);
+  for (const action of ['send-to', 'send-new-window', 'send-new-window-extracted', 'copy-tree', 'copy-hex']) {
+    assert.match(derEditorSource, new RegExp(`data-node-action="${action}"`));
+  }
+  for (const label of ['Load', 'Save', 'Close', 'Tools', 'Expand All', 'Collapse All', 'About']) {
+    assert.match(derEditorSource, new RegExp(`>${label.replace(' ', '\\s')}<\\/button>`));
+  }
   assert.match(viewerSource, /class="ar-workspace-divider"/);
   assert.match(viewerSource, /role="separator"[^>]+aria-orientation="vertical"/);
   assert.match(viewerSource, /role="separator"[^>]+aria-orientation="horizontal"/);
@@ -46,7 +54,6 @@ test('the viewer uses the ASN.1 Definition Sifter desktop presentation', () => {
   assert.match(viewerSource, /addEventListener\('keydown'/);
   assert.match(viewerSource, /decreaseKey: 'ArrowLeft'/);
   assert.match(viewerSource, /increaseKey: 'ArrowUp'/);
-  assert.match(viewerSource, /navigator\?\.clipboard/);
 
   assert.match(styles, /font-family: Tahoma, "MS UI Gothic", "Yu Gothic UI"/);
   assert.match(styles, /--ar-document-width/);
@@ -54,10 +61,9 @@ test('the viewer uses the ASN.1 Definition Sifter desktop presentation', () => {
   assert.match(styles, /--ar-log-height/);
   assert.match(styles, /cursor: col-resize/);
   assert.match(styles, /cursor: row-resize/);
-  assert.match(styles, /\.ar-submenu\[hidden\]/);
   assert.match(styles, /--ar-chrome-glass:/);
   assert.match(styles, /--ar-selection-border:/);
-  assert.match(styles, /\.ar-node:not\(\[open\]\) > summary::before/);
+  assert.match(styles, /\.ar-dereditor-host/);
   assert.match(styles, /\.ar-corpus-dialog > section/);
   assert.doesNotMatch(styles, /https?:\/\//);
 });
@@ -76,20 +82,45 @@ test('the viewer server binds to loopback and serves only local static assets', 
   const index = await request(address.port, '/');
   assert.equal(index.statusCode, 200);
   assert.match(index.headers['content-security-policy'], /connect-src 'none'/);
+  assert.match(index.headers['content-security-policy'], /style-src 'self' 'unsafe-inline'/);
   assert.match(index.body, /http-equiv="Content-Security-Policy"/);
   assert.match(index.body, /connect-src 'none'/);
+  assert.match(index.body, /style-src 'self' 'unsafe-inline'/);
   assert.match(index.body, /<link rel="icon" sizes="any" href="vendor\/pkistudio\.ico">/);
   assert.match(index.body, /vendor\/dereditor-core\.js/);
+  assert.match(index.body, /vendor\/dereditor\.js/);
   assert.doesNotMatch(index.body, /src="https?:/);
 
   const vendor = await request(address.port, '/vendor/dereditor-core.js');
   assert.equal(vendor.statusCode, 200);
   assert.match(vendor.body, /DerEditorCore/);
 
+  const vendorViewer = await request(address.port, '/vendor/dereditor.js');
+  assert.equal(vendorViewer.statusCode, 200);
+  assert.deepEqual(vendorViewer.bytes, fs.readFileSync(require.resolve('@pkistudio/dereditor/viewer')));
+
+  const derEditorPage = await request(address.port, '/dereditor.html');
+  assert.equal(derEditorPage.statusCode, 200);
+  assert.match(derEditorPage.headers['content-security-policy'], /connect-src 'none'/);
+  assert.match(derEditorPage.body, /<title>DerEditor<\/title>/);
+  assert.match(derEditorPage.body, /src="dereditor-host\.js"/);
+  assert.doesNotMatch(derEditorPage.body, /asn1resolver\.js/);
+
+  const derEditorHost = await request(address.port, '/dereditor-host.js');
+  assert.equal(derEditorHost.statusCode, 200);
+  assert.match(derEditorHost.body, /root\.DerEditor\.init/);
+  assert.match(derEditorHost.body, /oidResolver: root\.Asn1Resolver\.oidResolver/);
+  assert.match(derEditorHost.body, /newWindowUrl: 'dereditor\.html'/);
+
   const icon = await request(address.port, '/vendor/pkistudio.ico');
   assert.equal(icon.statusCode, 200);
   assert.equal(icon.headers['content-type'], 'image/x-icon');
   assert.deepEqual(icon.bytes, fs.readFileSync(require.resolve('@pkistudio/dereditor/pkistudio.ico')));
+
+  const derEditorIcon = await request(address.port, '/vendor/dereditor.ico');
+  assert.equal(derEditorIcon.statusCode, 200);
+  assert.equal(derEditorIcon.headers['content-type'], 'image/x-icon');
+  assert.deepEqual(derEditorIcon.bytes, fs.readFileSync(require.resolve('@pkistudio/dereditor/dereditor.ico')));
 
   const styles = await request(address.port, '/styles.css');
   assert.equal(styles.statusCode, 200);

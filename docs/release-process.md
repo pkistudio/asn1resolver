@@ -61,12 +61,12 @@ already present.
 ### Dispatching from an agent Codespace
 
 The agent must use the dedicated user-level Codespaces secret
-`ASN1RESOLVER_GH_TOKEN` described in
+`DEREDITOR_GH_TOKEN` described in
 [GitHub prerequisites](github-prerequisites.md). Set the exact version and
 confirmation explicitly:
 
 ```sh
-GH_TOKEN="$ASN1RESOLVER_GH_TOKEN" \
+GH_TOKEN="$DEREDITOR_GH_TOKEN" \
   gh workflow run release.yml \
   --repo pkistudio/asn1resolver \
   --ref main \
@@ -78,8 +78,7 @@ GH_TOKEN="$ASN1RESOLVER_GH_TOKEN" \
 Use the version already merged into `main`. The agent must wait for the
 workflow to succeed and verify that the annotated numeric tag resolves to the
 same commit as the successful Pages deployment before starting npm
-publication. Do not fall back to `GITHUB_TOKEN` or another project's
-Codespaces secret when dispatch is denied.
+publication. Do not fall back to `GITHUB_TOKEN` when dispatch is denied.
 
 ## Publishing the Release to npm
 

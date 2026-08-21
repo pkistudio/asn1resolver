@@ -9,7 +9,7 @@
 })(typeof globalThis !== 'undefined' ? globalThis : undefined, (root, core) => {
   'use strict';
 
-  const VERSION = '0.1.1';
+  const VERSION = '0.1.2';
   let defaultInstance;
 
   function requireBrowserDom() {
@@ -42,7 +42,20 @@
 
     mount.innerHTML = createShellMarkup(options.theme || 'light');
     const elements = collectElements(mount);
+    const derEditorApi = options.derEditor || root.DerEditor;
+    if (!derEditorApi || typeof derEditorApi.init !== 'function') {
+      throw new Error('Load the DerEditor Viewer before initializing ASN.1 Resolver.');
+    }
+    const derEditorInstance = derEditorApi.init({
+      mount: elements.derEditorMount,
+      editable: true,
+      oidResolver: core.oidResolver,
+      newWindowUrl: 'dereditor.html'
+    });
     const stopPaneResizers = initializePaneResizers(elements);
+    let analysisSequence = 0;
+    let pendingSourceName = '';
+    let synchronizationQueued = false;
 
     function addLog(level, label, detail = '') {
       state.logs.push({ time: new Date().toISOString(), level, label, detail });
@@ -56,7 +69,8 @@
       };
     }
 
-    async function analyze(input, sourceName, parseOptions = {}) {
+    async function analyzeReport(input, sourceName, parseOptions = {}) {
+      const sequence = ++analysisSequence;
       const startedAt = performance.now();
       setStatus(elements.status, `Analyzing ${sourceName} locally…`, 'info');
       state.sourceName = sourceName;
@@ -75,23 +89,22 @@
           maxResults: 10,
           minScore: 0.2
         });
+        if (sequence !== analysisSequence) return report;
         state.report = report;
         state.selectedCandidate = report.roots[0]?.candidates[0] || null;
         renderReport(elements, state);
-        updateDocumentActions(elements, state);
         const candidateCount = report.roots.reduce((sum, reportRoot) => sum + reportRoot.candidates.length, 0);
         const elapsed = Math.max(0, performance.now() - startedAt).toFixed(1);
         setStatus(elements.status, `${candidateCount} root candidate(s) · ${elapsed} ms · local only`, 'success');
         addLog('success', 'candidate report', `${candidateCount} root candidate(s) in ${elapsed} ms`);
         return report;
       } catch (error) {
+        if (sequence !== analysisSequence) return null;
         state.report = null;
         state.selectedCandidate = null;
-        elements.documentTree.innerHTML = `<p class="ar-empty ar-error">${escapeHtml(error.message)}</p>`;
         elements.candidates.innerHTML = '<p class="ar-empty">No candidates.</p>';
         elements.details.textContent = '';
         elements.detailSummary.textContent = 'None';
-        updateDocumentActions(elements, state);
         setStatus(elements.status, error.message, 'error');
         addLog('error', 'analysis failed', error.message);
         throw error;
@@ -100,131 +113,78 @@
 
     async function refresh() {
       if (state.lastInput === null) return;
-      await analyze(state.lastInput, state.sourceName || 'input', state.lastParseOptions || {});
+      await analyzeReport(state.lastInput, state.sourceName || 'DerEditor document', state.lastParseOptions || {});
     }
 
-    function clearDocument() {
+    function clearResolverDocument(message = 'Document closed. Load DER or PEM with DerEditor.') {
+      analysisSequence += 1;
       state.sourceName = null;
       state.report = null;
       state.selectedCandidate = null;
       state.candidateSelections.length = 0;
       state.lastInput = null;
       state.lastParseOptions = null;
-      elements.inputText.value = '';
-      elements.inputFormat.value = 'auto';
-      elements.inputFile.value = '';
-      elements.documentTree.innerHTML = '<p class="ar-empty">Drop a local ASN.1 file here.</p>';
       elements.candidates.innerHTML = '<p class="ar-empty">No candidates yet.</p>';
       elements.details.textContent = 'Select a candidate to inspect its evidence and diagnostics.';
       elements.detailSummary.textContent = 'None';
-      hideViewerMenus(elements);
-      updateDocumentActions(elements, state);
-      setStatus(elements.status, 'Document closed. Open a local file or paste ASN.1 data.', 'info');
+      setStatus(elements.status, message, 'info');
       addLog('info', 'document closed');
     }
 
-    async function loadClipboard(format) {
-      hideViewerMenus(elements);
+    async function synchronizeDerEditorDocument(sourceName = '') {
+      synchronizationQueued = false;
+      const bytes = getDerEditorDocumentBytes(derEditorInstance);
+      if (!bytes) {
+        if (state.lastInput !== null) clearResolverDocument();
+        const editorError = derEditorInstance.root.querySelector('#viewer .error')?.textContent?.trim();
+        if (editorError) setStatus(elements.status, editorError, 'error');
+        return null;
+      }
+
+      if (bytesEqual(bytes, state.lastInput)) return state.report;
+      const nextSourceName = sourceName || pendingSourceName || state.sourceName || 'DerEditor document';
+      pendingSourceName = '';
+      return analyzeReport(bytes, nextSourceName, {});
+    }
+
+    function queueDerEditorSynchronization() {
+      if (synchronizationQueued) return;
+      synchronizationQueued = true;
+      Promise.resolve().then(() => synchronizeDerEditorDocument().catch(() => {}));
+    }
+
+    function rememberDerEditorSource(event) {
+      const file = event.target.closest('#fileInput')?.files?.[0] || event.dataTransfer?.files?.[0];
+      if (file) pendingSourceName = file.name;
+      const action = event.target.closest('[data-action]')?.dataset.action;
+      if (action === 'load-clipboard-pem') pendingSourceName = 'clipboard.pem';
+      if (action === 'load-clipboard-hex') pendingSourceName = 'clipboard.hex';
+    }
+
+    async function analyze(input, sourceName = 'input', parseOptions = {}) {
       try {
-        const clipboard = root.navigator?.clipboard;
-        if (!clipboard || typeof clipboard.readText !== 'function') {
-          throw new Error('Clipboard reading is not available in this browser context.');
-        }
-        const text = (await clipboard.readText()).trim();
-        if (!text) throw new Error('The clipboard is empty.');
-        elements.inputText.value = text;
-        elements.inputFormat.value = format;
-        await analyze(text, `clipboard.${format}`, { format });
+        const document = core.parseInput(input, parseOptions);
+        pendingSourceName = sourceName;
+        derEditorInstance.loadBytes(document.encodedBytes, `Loaded ${sourceName}.`);
+        return synchronizeDerEditorDocument(sourceName);
       } catch (error) {
         setStatus(elements.status, error.message, 'error');
-        addLog('error', 'clipboard load failed', error.message);
+        addLog('error', 'document load failed', error.message);
+        throw error;
       }
     }
 
-    elements.loadMenuButton.addEventListener('click', () => {
-      toggleViewerMenu(elements, elements.loadMenuButton, elements.loadMenu);
-    });
-    elements.saveMenuButton.addEventListener('click', () => {
-      toggleViewerMenu(elements, elements.saveMenuButton, elements.saveMenu);
-    });
-    elements.toolsMenuButton.addEventListener('click', () => {
-      toggleViewerMenu(elements, elements.toolsMenuButton, elements.toolsMenu);
-    });
-    elements.shell.addEventListener('click', (event) => {
-      if (!event.target.closest('.ar-menu-group')) hideViewerMenus(elements);
-    });
-    elements.shell.addEventListener('keydown', (event) => {
-      if (event.key === 'Escape') hideViewerMenus(elements);
-    });
+    derEditorInstance.root.addEventListener('change', rememberDerEditorSource, true);
+    derEditorInstance.root.addEventListener('click', rememberDerEditorSource, true);
+    derEditorInstance.root.addEventListener('drop', rememberDerEditorSource, true);
+    const derEditorObserver = new root.MutationObserver(queueDerEditorSynchronization);
+    derEditorObserver.observe(derEditorInstance.root, { childList: true, subtree: true });
+    queueDerEditorSynchronization();
 
-    elements.openButton.addEventListener('click', () => {
-      hideViewerMenus(elements);
-      elements.inputFile.value = '';
-      elements.inputFile.click();
-    });
-    elements.loadClipboardPemButton.addEventListener('click', () => {
-      void loadClipboard('pem');
-    });
-    elements.loadClipboardHexButton.addEventListener('click', () => {
-      void loadClipboard('hex');
-    });
-    elements.closeDocumentButton.addEventListener('click', clearDocument);
-    elements.expandAllButton.addEventListener('click', () => {
-      const nodes = elements.documentTree.querySelectorAll('details.ar-node');
-      for (const node of nodes) node.open = true;
-      hideViewerMenus(elements);
-      addLog('info', 'expand all', `${nodes.length} node(s)`);
-    });
-    elements.collapseAllButton.addEventListener('click', () => {
-      const nodes = elements.documentTree.querySelectorAll('details.ar-node');
-      for (const node of nodes) node.open = false;
-      hideViewerMenus(elements);
-      addLog('info', 'collapse all', `${nodes.length} node(s)`);
-    });
     elements.aboutButton.addEventListener('click', () => {
-      hideViewerMenus(elements);
       showDialog(elements.aboutDialog);
     });
     elements.closeAboutButton.addEventListener('click', () => closeDialog(elements.aboutDialog));
-
-    elements.inputFile.addEventListener('change', () => {
-      const file = elements.inputFile.files?.[0];
-      if (!file) return;
-      void file.arrayBuffer()
-        .then((buffer) => analyze(new Uint8Array(buffer), file.name, { format: 'auto' }))
-        .catch((error) => addLog('error', 'file open failed', error.message));
-    });
-
-    elements.analyzeButton.addEventListener('click', () => {
-      const text = elements.inputText.value.trim();
-      if (!text) {
-        setStatus(elements.status, 'Paste PEM, Base64, or HEX input first.', 'error');
-        return;
-      }
-      const format = elements.inputFormat.value;
-      void analyze(text, `pasted.${format === 'auto' ? 'asn1' : format}`, { format })
-        .catch(() => {});
-    });
-
-    for (const eventName of ['dragenter', 'dragover']) {
-      elements.documentPane.addEventListener(eventName, (event) => {
-        event.preventDefault();
-        elements.documentPane.classList.add('ar-dragover');
-      });
-    }
-    for (const eventName of ['dragleave', 'drop']) {
-      elements.documentPane.addEventListener(eventName, (event) => {
-        event.preventDefault();
-        elements.documentPane.classList.remove('ar-dragover');
-      });
-    }
-    elements.documentPane.addEventListener('drop', (event) => {
-      const file = event.dataTransfer?.files?.[0];
-      if (!file) return;
-      void file.arrayBuffer()
-        .then((buffer) => analyze(new Uint8Array(buffer), file.name, { format: 'auto' }))
-        .catch((error) => addLog('error', 'drop failed', error.message));
-    });
 
     elements.candidates.addEventListener('click', (event) => {
       const button = event.target.closest('[data-selection-index]');
@@ -297,32 +257,22 @@
       void refresh().catch(() => {});
     });
 
-    elements.saveButton.addEventListener('click', () => {
-      hideViewerMenus(elements);
-      if (!state.report) {
-        setStatus(elements.status, 'Analyze an input before saving a report.', 'error');
-        return;
-      }
-      const json = JSON.stringify(state.report, jsonReplacer, 2);
-      downloadLocalFile(createReportFileName(state.sourceName), json, 'application/json');
-      addLog('success', 'report saved', createReportFileName(state.sourceName));
-    });
-
     elements.clearLogButton.addEventListener('click', () => {
       state.logs.length = 0;
       renderLogs(elements.log, state.logs);
     });
 
     const close = () => {
+      derEditorObserver.disconnect();
+      derEditorInstance.close();
       stopPaneResizers();
       mount.innerHTML = '';
       state.report = null;
       state.lastInput = null;
     };
 
-    updateDocumentActions(elements, state);
-    setStatus(elements.status, 'Open a local file or paste ASN.1 data. No document data leaves this page.', 'info');
-    addLog('info', 'viewer initialized', `ASN.1 Resolver ${VERSION}; Core ${core.VERSION}`);
+    setStatus(elements.status, 'Load DER or PEM with DerEditor. Resolver analysis runs locally after each change.', 'info');
+    addLog('info', 'viewer initialized', `ASN.1 Resolver ${VERSION}; Core ${core.VERSION}; DerEditor ${derEditorApi.version}`);
 
     return Object.freeze({
       get report() {
@@ -336,6 +286,7 @@
       },
       analyze,
       close,
+      derEditor: derEditorInstance,
       root: mount
     });
   }
@@ -344,47 +295,13 @@
     return `
       <main class="ar-shell" data-theme="${escapeHtml(theme)}">
         <nav class="ar-toolbar" aria-label="Application toolbar">
-          <div class="ar-brand"><strong>ASN.1 Resolver</strong><span>v${VERSION}</span></div>
+          <div class="ar-brand"><strong>ASN.1 Resolver</strong></div>
           <button id="arCorpusButton" type="button">Corpora</button>
+          <button id="arAboutButton" type="button">About</button>
         </nav>
-        <section class="ar-input-bar" aria-label="Pasted ASN.1 input">
-          <textarea id="arInputText" rows="2" spellcheck="false" placeholder="Paste PEM, headerless Base64, or HEX"></textarea>
-          <select id="arInputFormat" aria-label="Input format">
-            <option value="auto">Auto</option>
-            <option value="pem">PEM</option>
-            <option value="base64">Base64</option>
-            <option value="hex">HEX</option>
-          </select>
-          <button id="arAnalyzeButton" type="button">Analyze locally</button>
-        </section>
         <section class="ar-workspace" aria-label="ASN.1 Resolver workspace">
-          <section id="arDocumentPane" class="ar-pane ar-document-pane" aria-label="DER and TLV tree">
-            <nav class="ar-pane-menu ar-viewer-menu" aria-label="Document actions">
-              <div class="ar-menu-group">
-                <button id="arLoadMenuButton" type="button" aria-haspopup="menu" aria-expanded="false">Load</button>
-                <div id="arLoadMenu" class="ar-submenu" role="menu" hidden>
-                  <button id="arOpenButton" type="button" role="menuitem">from File</button>
-                  <button id="arLoadClipboardPemButton" type="button" role="menuitem">from Clipboard as PEM</button>
-                  <button id="arLoadClipboardHexButton" type="button" role="menuitem">from Clipboard as HEX</button>
-                </div>
-              </div>
-              <div class="ar-menu-group">
-                <button id="arSaveMenuButton" type="button" aria-haspopup="menu" aria-expanded="false" disabled>Save</button>
-                <div id="arSaveMenu" class="ar-submenu" role="menu" hidden>
-                  <button id="arSaveButton" type="button" role="menuitem" disabled>to File as JSON</button>
-                </div>
-              </div>
-              <button id="arCloseDocumentButton" type="button" disabled>Close</button>
-              <div class="ar-menu-group">
-                <button id="arToolsMenuButton" type="button" aria-haspopup="menu" aria-expanded="false">Tools</button>
-                <div id="arToolsMenu" class="ar-submenu" role="menu" hidden>
-                  <button id="arExpandAllButton" type="button" role="menuitem" disabled>Expand All</button>
-                  <button id="arCollapseAllButton" type="button" role="menuitem" disabled>Collapse All</button>
-                </div>
-              </div>
-              <button id="arAboutButton" type="button">About</button>
-            </nav>
-            <div id="arDocumentTree" class="ar-scroll"><p class="ar-empty">Drop a local ASN.1 file here.</p></div>
+          <section id="arDocumentPane" class="ar-pane ar-document-pane" aria-label="DerEditor Viewer">
+            <div id="arDerEditorMount" class="ar-dereditor-host" data-dereditor-theme="${escapeHtml(theme)}"></div>
           </section>
           <div id="arWorkspaceResizer" class="ar-workspace-divider" role="separator" aria-label="Resize document and candidates" aria-controls="arDocumentPane arCandidatePane" aria-orientation="vertical" aria-valuemin="280" tabindex="0"></div>
           <section id="arCandidatePane" class="ar-pane ar-candidate-pane">
@@ -406,7 +323,6 @@
           <div id="arLog" class="ar-log"></div>
         </section>
         <footer id="arStatus" class="ar-status" role="status"></footer>
-        <input id="arInputFile" type="file" accept=".der,.ber,.pem,.cer,.crt,.csr,.p7b,.p7c,.crl,.bin,.hex,text/plain,application/octet-stream" hidden>
         <dialog id="arAboutDialog" class="ar-about-dialog">
           <section>
             <div>
@@ -435,6 +351,28 @@
       </main>`;
   }
 
+  function getDerEditorDocumentBytes(instance) {
+    const tree = instance.root.querySelector('#viewer > .tree');
+    if (!tree) return null;
+    const chunks = Array.from(tree.children).map((details) => {
+      const icon = details.querySelector('summary .icon[data-node-id]');
+      return icon ? instance.getNodeBytes(icon.dataset.nodeId) : new Uint8Array();
+    }).filter((bytes) => bytes.length > 0);
+    if (chunks.length === 0) return null;
+    const result = new Uint8Array(chunks.reduce((total, bytes) => total + bytes.length, 0));
+    let offset = 0;
+    for (const bytes of chunks) {
+      result.set(bytes, offset);
+      offset += bytes.length;
+    }
+    return result;
+  }
+
+  function bytesEqual(left, right) {
+    if (!(left instanceof Uint8Array) || !(right instanceof Uint8Array) || left.length !== right.length) return false;
+    return left.every((value, index) => value === right[index]);
+  }
+
   function collectElements(mount) {
     const get = (selector) => {
       const element = mount.querySelector(selector);
@@ -443,66 +381,23 @@
     };
     return {
       shell: get('.ar-shell'), workspace: get('.ar-workspace'),
-      openButton: get('#arOpenButton'), corpusButton: get('#arCorpusButton'),
-      loadMenuButton: get('#arLoadMenuButton'), loadMenu: get('#arLoadMenu'),
-      loadClipboardPemButton: get('#arLoadClipboardPemButton'),
-      loadClipboardHexButton: get('#arLoadClipboardHexButton'),
-      saveMenuButton: get('#arSaveMenuButton'), saveMenu: get('#arSaveMenu'),
-      saveButton: get('#arSaveButton'), closeDocumentButton: get('#arCloseDocumentButton'),
-      toolsMenuButton: get('#arToolsMenuButton'), toolsMenu: get('#arToolsMenu'),
-      expandAllButton: get('#arExpandAllButton'), collapseAllButton: get('#arCollapseAllButton'),
+      corpusButton: get('#arCorpusButton'),
       aboutButton: get('#arAboutButton'), aboutDialog: get('#arAboutDialog'),
-      closeAboutButton: get('#arCloseAboutButton'), inputText: get('#arInputText'),
-      inputFormat: get('#arInputFormat'), analyzeButton: get('#arAnalyzeButton'),
-      documentPane: get('#arDocumentPane'), documentTree: get('#arDocumentTree'),
+      closeAboutButton: get('#arCloseAboutButton'),
+      documentPane: get('#arDocumentPane'), derEditorMount: get('#arDerEditorMount'),
       candidatePane: get('#arCandidatePane'), candidates: get('#arCandidates'),
       workspaceResizer: get('#arWorkspaceResizer'), selectedPaneResizer: get('#arSelectedPaneResizer'),
       logPaneResizer: get('#arLogPaneResizer'), detailPane: get('#arDetailPane'),
       logPane: get('#arLogPane'), details: get('#arDetails'), log: get('#arLog'),
       detailSummary: get('#arSelectedCandidateSummary'),
       clearLogButton: get('#arClearLogButton'), status: get('#arStatus'),
-      inputFile: get('#arInputFile'), corpusDialog: get('#arCorpusDialog'),
+      corpusDialog: get('#arCorpusDialog'),
       closeCorpusButton: get('#arCloseCorpusButton'), corpusList: get('#arCorpusList'),
       corpusName: get('#arCorpusName'), corpusSource: get('#arCorpusSource'),
       corpusFileButton: get('#arCorpusFileButton'), resetCorporaButton: get('#arResetCorporaButton'),
       addCorpusButton: get('#arAddCorpusButton'), corpusStatus: get('#arCorpusStatus'),
       corpusFile: get('#arCorpusFile')
     };
-  }
-
-  function viewerMenus(elements) {
-    return [
-      [elements.loadMenuButton, elements.loadMenu],
-      [elements.saveMenuButton, elements.saveMenu],
-      [elements.toolsMenuButton, elements.toolsMenu]
-    ];
-  }
-
-  function hideViewerMenus(elements) {
-    for (const [button, menu] of viewerMenus(elements)) {
-      button.setAttribute('aria-expanded', 'false');
-      menu.hidden = true;
-    }
-  }
-
-  function toggleViewerMenu(elements, button, menu) {
-    const shouldOpen = menu.hidden;
-    hideViewerMenus(elements);
-    if (!shouldOpen || button.disabled) return;
-    button.setAttribute('aria-expanded', 'true');
-    menu.hidden = false;
-  }
-
-  function updateDocumentActions(elements, state) {
-    const hasReport = Boolean(state.report);
-    const hasDocument = state.lastInput !== null;
-    const hasNodes = Boolean(elements.documentTree.querySelector('details.ar-node'));
-    elements.saveMenuButton.disabled = !hasReport;
-    elements.saveButton.disabled = !hasReport;
-    elements.closeDocumentButton.disabled = !hasDocument;
-    elements.expandAllButton.disabled = !hasNodes;
-    elements.collapseAllButton.disabled = !hasNodes;
-    if (!hasReport && !elements.saveMenu.hidden) hideViewerMenus(elements);
   }
 
   function initializePaneResizers(elements) {
@@ -678,7 +573,6 @@
 
   function renderReport(elements, state) {
     const roots = state.report?.roots || [];
-    elements.documentTree.innerHTML = roots.map((reportRoot) => renderNode(reportRoot.node, `$[${reportRoot.index}]`)).join('');
     state.candidateSelections = [];
     elements.candidates.innerHTML = roots.map((reportRoot) => {
       const groups = [renderCandidateGroup(
@@ -713,17 +607,6 @@
       <h3>${escapeHtml(label)}</h3>
       ${buttons || '<p class="ar-empty">No candidate above the score threshold.</p>'}
     </section>`;
-  }
-
-  function renderNode(node, path) {
-    if (!node) return '';
-    const children = node.children || [];
-    const value = !node.constructed && node.value !== undefined ? ` · ${String(node.value)}` : '';
-    const body = children.map((child, index) => renderNode(child, `${path}.${index}`)).join('');
-    return `<details class="ar-node" open>
-      <summary><span>${escapeHtml(path)}</span> <strong>${escapeHtml(core.getNodeTagName(node))}</strong><small>${escapeHtml(value)} · ${node.start ?? '?'}..${node.end ?? '?'}</small></summary>
-      ${body ? `<div class="ar-node-children">${body}</div>` : ''}
-    </details>`;
   }
 
   function renderCandidateDetails(target, summary, candidate, sourceName) {
@@ -772,25 +655,6 @@
   function closeDialog(dialog) {
     if (typeof dialog.close === 'function' && dialog.open) dialog.close();
     else dialog.removeAttribute('open');
-  }
-
-  function jsonReplacer(_key, value) {
-    if (value instanceof Uint8Array) return { hex: Array.from(value, (byte) => byte.toString(16).padStart(2, '0')).join('') };
-    return value;
-  }
-
-  function createReportFileName(sourceName) {
-    const base = String(sourceName || 'asn1').replace(/[^A-Za-z0-9._-]+/g, '-').replace(/\.[^.]+$/, '');
-    return `${base || 'asn1'}-candidates.json`;
-  }
-
-  function downloadLocalFile(name, content, type) {
-    const objectUrl = URL.createObjectURL(new Blob([content], { type }));
-    const anchor = document.createElement('a');
-    anchor.href = objectUrl;
-    anchor.download = name;
-    anchor.click();
-    URL.revokeObjectURL(objectUrl);
   }
 
   function resolveMount(value) {

@@ -1,6 +1,6 @@
 # ASN.1 Resolver API Specification
 
-Version: 0.1.1
+Version: 0.1.2
 
 ## Entry points
 
@@ -13,10 +13,11 @@ Version: 0.1.1
 
 The Core and Viewer use CommonJS. Direct browser scripts expose
 `window.Asn1Resolver` and `window.Asn1ResolverViewer`. Load the installed
-DerEditor Core before ASN.1 Resolver Core:
+DerEditor Core and Viewer before ASN.1 Resolver:
 
 ```html
 <script src="dereditor-core.js"></script>
+<script src="dereditor.js" data-dereditor-auto-init="false"></script>
 <script src="asn1resolver-core.js"></script>
 <script src="asn1resolver.js"></script>
 ```
@@ -27,7 +28,7 @@ Importing the Viewer does not require a DOM. Calling `init()` does.
 
 ### `VERSION`
 
-The Core version string. The current value is `0.1.1`.
+The Core version string. The current value is `0.1.2`.
 
 ### `TAG_CLASS_NAMES`
 
@@ -220,13 +221,17 @@ Properties:
 - `init(options?)`: initialize in a browser; and
 - `autoInit()`: initialize `[data-asn1resolver]` or `#app` once.
 
-`init()` accepts `mount` as a selector or element and an optional `theme`. It
-returns an instance with:
+`init()` accepts `mount` as a selector or element, an optional `theme`, and an
+optional `derEditor` Viewer API override. It returns an instance with:
 
 - read-only `report`, `sourceName`, and `corpora` properties;
 - `analyze(input, sourceName, parseOptions?)`; and
-- `close()` and `root`.
+- `close()`, `root`, and the mounted `derEditor` Viewer instance.
 
-The Viewer supports local file input, pasted text, drag and drop, session-local
-definition corpora, candidate selection, a local API log, and JSON report
-download. It contains no document-transfer or remote-corpus API.
+The left document pane is the editable DerEditor Viewer and supports its local
+file input, clipboard input, drag and drop, editing, save, tree tools, Close,
+About, and same-origin New Window features. New Window actions open the selected
+DER in a standalone DerEditor page rather than another Resolver shell. Candidate
+analysis refreshes automatically after the embedded DerEditor loads or changes a
+document. The Resolver shell supports session-local definition corpora,
+candidate selection, and a local API log. It contains no remote-corpus API.
