@@ -73,6 +73,25 @@ test('DEFAULT and OPTIONAL fields can be omitted without reducing Extension scor
   )));
 });
 
+test('CMS content type and explicit content favor ContentInfo over AlgorithmIdentifier', () => {
+  const node = sequence([
+    oid('1.2.840.113549.1.7.2'),
+    context(0, [sequence([])])
+  ]);
+  const candidates = resolver.findAsn1Candidates(node, {
+    schemaCorpus: resolver.createPkiComponentCorpus(),
+    includeTypes: ['AlgorithmIdentifier', 'ContentInfo']
+  });
+  const algorithmIdentifier = candidates.find((candidate) => candidate.typeName === 'AlgorithmIdentifier');
+
+  assert.equal(candidates[0].typeName, 'ContentInfo');
+  assert.equal(candidates[0].score, 1);
+  assert.ok(candidates[0].evidence.some((message) => message.includes('strongly supports ContentInfo')));
+  assert.equal(algorithmIdentifier.score, 0.75);
+  assert.ok(algorithmIdentifier.diagnostics.some((diagnostic) => diagnostic.message.includes('favors ContentInfo')));
+  assert.ok(algorithmIdentifier.ambiguities.some((message) => message.includes('structurally compatible')));
+});
+
 test('implicit SET OF attributes validate their children', () => {
   const attributes = context(0, [sequence([
     oid('1.2.840.113549.1.9.14'),
