@@ -37,11 +37,15 @@ function preparePages(outputRoot = DEFAULT_OUTPUT) {
   sources.push({
     relativePath: path.join('vendor', 'dereditor-core.js'),
     sourcePath: require.resolve('@pkistudio/dereditor')
+  }, {
+    relativePath: path.join('vendor', 'pkistudio.ico'),
+    sourcePath: require.resolve('@pkistudio/dereditor/pkistudio.ico'),
+    binary: true
   });
 
   for (const source of sources) {
     assert.ok(fs.statSync(source.sourcePath).isFile(), `${source.relativePath} must be a file`);
-    verifyLocalOnly(source.relativePath, fs.readFileSync(source.sourcePath, 'utf8'));
+    if (!source.binary) verifyLocalOnly(source.relativePath, fs.readFileSync(source.sourcePath, 'utf8'));
   }
 
   const indexSource = fs.readFileSync(path.join(STATIC_ROOT, 'index.html'), 'utf8');

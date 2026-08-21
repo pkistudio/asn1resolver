@@ -45,7 +45,9 @@ Local browser viewer or CommonJS consumer
 
 `@pkistudio/dereditor` is the only PkiStudio dependency. Every type exposed at
 the resolver boundary is owned by this repository. A consumer does not need a
-schema model from another package.
+schema model from another package. Browser assets from DerEditor are consumed
+only through its published package exports, including the PkiStudio application
+icon at `@pkistudio/dereditor/pkistudio.ico`.
 
 ## Reference boundary
 
@@ -76,15 +78,16 @@ Runtime application sources must not contain:
 The browser application reads local files with browser file APIs, accepts
 pasted text, and downloads reports with a local object URL. Its Node.js service
 binds to `127.0.0.1`, accepts only `GET` and `HEAD`, and serves a fixed local
-static root plus the installed DerEditor Core file. It does not accept document
-data.
+static root plus the installed DerEditor Core file and PkiStudio icon. It does
+not accept document data.
 
 The page Content Security Policy sets `connect-src 'none'` in both the local
 server response and the HTML document used by GitHub Pages. The
 `scripts/audit-offline.js` check independently scans runtime sources and the
 dependency lockfile for violations. Pages packaging copies only local viewer
-assets and the installed DerEditor browser entry point; it does not introduce
-a build system or new runtime ownership.
+assets, the installed DerEditor browser entry point, and the icon resolved from
+DerEditor's public package export; it does not introduce a build system or new
+runtime ownership.
 
 ## Schema model
 

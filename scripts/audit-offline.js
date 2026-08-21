@@ -54,5 +54,14 @@ assert.match(serverSource, /connect-src 'none'/, 'viewer CSP must prohibit brows
 const indexSource = fs.readFileSync(path.join(ROOT, 'app/static/index.html'), 'utf8');
 assert.match(indexSource, /http-equiv="Content-Security-Policy"/, 'Pages HTML must embed its CSP');
 assert.match(indexSource, /connect-src 'none'/, 'Pages CSP must prohibit browser connections');
+assert.match(indexSource, /href="vendor\/pkistudio\.ico"/, 'viewer must use the local PkiStudio icon');
 
-process.stdout.write('Offline audit passed: one dependency, local assets, local and Pages CSP, loopback server, and no runtime connection APIs.\n');
+const pkistudioIcon = require.resolve('@pkistudio/dereditor/pkistudio.ico');
+assert.ok(fs.statSync(pkistudioIcon).isFile(), 'PkiStudio icon must resolve through the DerEditor package export');
+assert.match(
+  serverSource,
+  /require\.resolve\('@pkistudio\/dereditor\/pkistudio\.ico'\)/,
+  'local server must source the PkiStudio icon through the DerEditor package export'
+);
+
+process.stdout.write('Offline audit passed: one dependency, local DerEditor assets, local and Pages CSP, loopback server, and no runtime connection APIs.\n');
