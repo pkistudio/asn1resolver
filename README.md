@@ -86,9 +86,11 @@ Open `http://localhost:8080/`. Files, pasted input, local ASN.1 corpora, OID
 resolution, and downloaded reports remain on the local machine. The Node.js
 service only serves static package files. The viewer favicon uses the PkiStudio
 icon published by the installed DerEditor package. The document pane provides
-the same Load, Save, Close, Tools, and About menu pattern as ASN.1 Definition
-Sifter. Drag the pane separators, or focus one and use the arrow, Home, and End
-keys, to resize the document, selected-candidate, and local-log areas.
+DerEditor-style Load, Save, Close, and Tools actions plus its compact read-only
+tree interaction. Corpora and About are available beside the application name
+in the top toolbar. Drag the pane separators, or focus one and use the arrow,
+Home, and End keys, to resize the document, selected-candidate, and local-log
+areas.
 
 The same local-only viewer is deployed to
 [GitHub Pages](https://pkistudio.github.io/asn1resolver/). Pages receives only

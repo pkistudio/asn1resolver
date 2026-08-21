@@ -171,15 +171,29 @@
     elements.closeDocumentButton.addEventListener('click', clearDocument);
     elements.expandAllButton.addEventListener('click', () => {
       const nodes = elements.documentTree.querySelectorAll('details.ar-node');
-      for (const node of nodes) node.open = true;
+      for (const node of nodes) setDocumentNodeOpen(node, true);
       hideViewerMenus(elements);
       addLog('info', 'expand all', `${nodes.length} node(s)`);
     });
     elements.collapseAllButton.addEventListener('click', () => {
       const nodes = elements.documentTree.querySelectorAll('details.ar-node');
-      for (const node of nodes) node.open = false;
+      for (const node of nodes) setDocumentNodeOpen(node, false);
       hideViewerMenus(elements);
       addLog('info', 'collapse all', `${nodes.length} node(s)`);
+    });
+    elements.documentTree.addEventListener('click', (event) => {
+      const summary = event.target.closest('summary');
+      if (!summary) return;
+      event.preventDefault();
+      const toggle = event.target.closest('[data-node-toggle]');
+      if (toggle) toggleDocumentNode(toggle);
+    });
+    elements.documentTree.addEventListener('keydown', (event) => {
+      if (event.key !== 'Enter' && event.key !== ' ') return;
+      const toggle = event.target.closest('[data-node-toggle]');
+      if (!toggle) return;
+      event.preventDefault();
+      toggleDocumentNode(toggle);
     });
     elements.aboutButton.addEventListener('click', () => {
       hideViewerMenus(elements);
@@ -344,8 +358,9 @@
     return `
       <main class="ar-shell" data-theme="${escapeHtml(theme)}">
         <nav class="ar-toolbar" aria-label="Application toolbar">
-          <div class="ar-brand"><strong>ASN.1 Resolver</strong><span>v${VERSION}</span></div>
+          <div class="ar-brand"><strong>ASN.1 Resolver</strong></div>
           <button id="arCorpusButton" type="button">Corpora</button>
+          <button id="arAboutButton" type="button">About</button>
         </nav>
         <section class="ar-input-bar" aria-label="Pasted ASN.1 input">
           <textarea id="arInputText" rows="2" spellcheck="false" placeholder="Paste PEM, headerless Base64, or HEX"></textarea>
@@ -382,7 +397,6 @@
                   <button id="arCollapseAllButton" type="button" role="menuitem" disabled>Collapse All</button>
                 </div>
               </div>
-              <button id="arAboutButton" type="button">About</button>
             </nav>
             <div id="arDocumentTree" class="ar-scroll"><p class="ar-empty">Drop a local ASN.1 file here.</p></div>
           </section>
@@ -678,7 +692,8 @@
 
   function renderReport(elements, state) {
     const roots = state.report?.roots || [];
-    elements.documentTree.innerHTML = roots.map((reportRoot) => renderNode(reportRoot.node, `$[${reportRoot.index}]`)).join('');
+    const tree = roots.map((reportRoot) => renderNode(reportRoot.node, `$[${reportRoot.index}]`)).join('');
+    elements.documentTree.innerHTML = `<div class="ar-tree">${tree}</div>`;
     state.candidateSelections = [];
     elements.candidates.innerHTML = roots.map((reportRoot) => {
       const groups = [renderCandidateGroup(
@@ -717,13 +732,75 @@
 
   function renderNode(node, path) {
     if (!node) return '';
-    const children = node.children || [];
-    const value = !node.constructed && node.value !== undefined ? ` · ${String(node.value)}` : '';
+    const children = node.encapsulated ? [] : node.children || [];
+    const tagName = core.getNodeTagName(node);
+    const value = formatNodeDisplayValue(node);
+    const hex = formatNodeDisplayHex(node);
+    const oidName = node.oidName || '';
+    const length = node.indefinite ? 'Indefinite' : String(node.valueBytes?.length ?? 0);
+    const icon = node.encapsulated ? 'encapsulated' : node.constructed || children.length > 0 ? 'folder' : 'leaf';
+    const hasChildren = children.length > 0;
+    const nodeClass = hasChildren ? 'ar-node' : 'ar-node ar-node-leaf';
+    const toggleAttributes = hasChildren
+      ? `role="button" tabindex="0" aria-label="Collapse ${escapeHtml(tagName)}" aria-expanded="true"`
+      : 'aria-hidden="true"';
+    const range = `${node.start ?? '?'}..${node.end ?? '?'}`;
     const body = children.map((child, index) => renderNode(child, `${path}.${index}`)).join('');
-    return `<details class="ar-node" open>
-      <summary><span>${escapeHtml(path)}</span> <strong>${escapeHtml(core.getNodeTagName(node))}</strong><small>${escapeHtml(value)} · ${node.start ?? '?'}..${node.end ?? '?'}</small></summary>
+    return `<details class="${nodeClass}" data-node-label="${escapeHtml(tagName)}" open>
+      <summary tabindex="-1" title="${escapeHtml(`${path} · offsets ${range}`)}">
+        <span class="ar-node-toggle" data-node-toggle ${toggleAttributes}><span class="ar-toggle-closed">+</span><span class="ar-toggle-open">−</span></span>
+        <span class="ar-node-icon ${icon}" aria-hidden="true"></span>
+        <span class="ar-node-line">
+          <span class="ar-node-tag">${escapeHtml(tagName)}</span>
+          <span class="ar-node-pill">(${escapeHtml(length)})</span>
+          ${value ? `<span class="ar-node-value">${escapeHtml(value)}</span>` : ''}
+          ${hex ? `<span class="ar-node-comment">// ${escapeHtml(hex)}</span>` : ''}
+          ${oidName ? `<span class="ar-node-comment">// ${escapeHtml(oidName)}</span>` : ''}
+        </span>
+      </summary>
       ${body ? `<div class="ar-node-children">${body}</div>` : ''}
     </details>`;
+  }
+
+  function toggleDocumentNode(toggle) {
+    const details = toggle.closest('details.ar-node');
+    if (!details || details.classList.contains('ar-node-leaf')) return;
+    setDocumentNodeOpen(details, !details.open);
+  }
+
+  function setDocumentNodeOpen(details, open) {
+    details.open = open;
+    const toggle = details.querySelector(':scope > summary [data-node-toggle]');
+    if (!toggle || details.classList.contains('ar-node-leaf')) return;
+    toggle.setAttribute('aria-expanded', String(open));
+    toggle.setAttribute('aria-label', `${open ? 'Collapse' : 'Expand'} ${details.dataset.nodeLabel}`);
+  }
+
+  function formatNodeDisplayValue(node) {
+    if (node.constructed) return '';
+    const valueBytes = node.valueBytes || new Uint8Array();
+    const value = node.value === undefined ? '' : String(node.value);
+    if (node.tagClass !== 'universal') return valueBytes.length ? compactHex(valueBytes, 36) : '';
+    if (node.encapsulated && node.tagNumber !== 3) return '';
+    if ([1, 2, 5, 10].includes(node.tagNumber)) return value;
+    if (node.tagNumber === 3) return valueBytes.length ? `[unused bits: ${valueBytes[0]}]` : '[invalid BIT STRING]';
+    if (node.tagNumber === 4) return '';
+    if (node.tagNumber === 6) return value ? `{${value}}` : '';
+    if ([12, 18, 19, 20, 22, 23, 24, 30].includes(node.tagNumber)) return `"${value}"`;
+    return valueBytes.length ? compactHex(valueBytes, 36) : '';
+  }
+
+  function formatNodeDisplayHex(node) {
+    if (node.constructed || node.tagClass !== 'universal') return '';
+    const valueBytes = node.valueBytes || new Uint8Array();
+    if (node.tagNumber === 3) return valueBytes.length > 1 ? compactHex(valueBytes.slice(1), 21) : '';
+    return valueBytes.length ? compactHex(valueBytes, 21) : '';
+  }
+
+  function compactHex(bytes, maxBytes) {
+    const values = Array.from(bytes);
+    const visible = values.slice(0, maxBytes).map((value) => value.toString(16).padStart(2, '0')).join(' ');
+    return values.length > maxBytes ? `${visible} …` : visible;
   }
 
   function renderCandidateDetails(target, summary, candidate, sourceName) {

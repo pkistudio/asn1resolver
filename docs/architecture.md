@@ -49,6 +49,11 @@ schema model from another package. Browser assets from DerEditor are consumed
 only through its published package exports, including the PkiStudio application
 icon at `@pkistudio/dereditor/pkistudio.ico`.
 
+The browser document pane mirrors DerEditor's read-only tree interactions and
+presentation while rendering the repository-owned neutral TLV nodes. It does
+not mount DerEditor's editable viewer, so editor dialogs, remote OID fallback,
+and cross-window document actions do not enter the resolver runtime.
+
 ## Reference boundary
 
 The candidate behavior and report shape use
