@@ -106,7 +106,7 @@ After the stable GitHub Release succeeds, use the same dedicated dispatch
 credential:
 
 ```sh
-GH_TOKEN="$ASN1RESOLVER_GH_TOKEN" \
+GH_TOKEN="$DEREDITOR_GH_TOKEN" \
   gh workflow run npm-publish.yml \
   --repo pkistudio/asn1resolver \
   --ref main \
@@ -115,7 +115,7 @@ GH_TOKEN="$ASN1RESOLVER_GH_TOKEN" \
   -f confirmation=NPM_RELEASE
 ```
 
-`ASN1RESOLVER_GH_TOKEN` authorizes only the workflow dispatch. It does not
+`DEREDITOR_GH_TOKEN` authorizes only the workflow dispatch. It does not
 authenticate to npm and must not be copied into the `npm` environment. The
 workflow uses `NPM_TOKEN` only for the initial bootstrap and OIDC afterward.
 

@@ -9,7 +9,7 @@
 })(typeof globalThis !== 'undefined' ? globalThis : undefined, (root, core) => {
   'use strict';
 
-  const VERSION = '0.1.1';
+  const VERSION = '0.1.2';
   let defaultInstance;
 
   function requireBrowserDom() {

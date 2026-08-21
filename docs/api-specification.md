@@ -1,6 +1,6 @@
 # ASN.1 Resolver API Specification
 
-Version: 0.1.1
+Version: 0.1.2
 
 ## Entry points
 
@@ -28,7 +28,7 @@ Importing the Viewer does not require a DOM. Calling `init()` does.
 
 ### `VERSION`
 
-The Core version string. The current value is `0.1.1`.
+The Core version string. The current value is `0.1.2`.
 
 ### `TAG_CLASS_NAMES`
 
