@@ -87,10 +87,11 @@ binds to `127.0.0.1`, accepts only `GET` and `HEAD`, and serves a fixed local
 static root plus the installed DerEditor Core, Viewer, and PkiStudio icon. It
 does not accept document data. Resolver supplies its bundled local OID resolver
 to DerEditor. DerEditor's optional New Window actions store only the selected
-DER bytes in same-origin browser storage, open the same local Viewer URL, and
-remove the temporary value when the new Viewer reads it. This path does not
-upload the document, make a network request, or expose a Resolver-owned
-cross-window API.
+DER bytes in same-origin browser storage, open the local standalone DerEditor
+Viewer, and remove the temporary value when that Viewer reads it. The standalone
+page supplies the same bundled OID resolver and contains no Resolver shell or
+candidate analysis. This path does not upload the document, make a network
+request, or expose a Resolver-owned cross-window API.
 
 The page Content Security Policy sets `connect-src 'none'` in both the local
 server response and the HTML document used by GitHub Pages. The
@@ -98,9 +99,9 @@ server response and the HTML document used by GitHub Pages. The
 mounts its stylesheet inside Shadow DOM; inline scripts remain prohibited. The
 `scripts/audit-offline.js` check independently scans runtime sources and the
 dependency lockfile for violations. Pages packaging copies only local viewer
-assets, the installed DerEditor browser entry point, and the icon resolved from
-DerEditor's public package export; it does not introduce a build system or new
-runtime ownership.
+assets, the standalone DerEditor host, the installed DerEditor browser entry
+point, and icons resolved from DerEditor's public package exports; it does not
+introduce a build system or new runtime ownership.
 
 ## Schema model
 

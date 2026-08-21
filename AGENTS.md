@@ -44,7 +44,7 @@ Run `node app/server.js` for browser verification.
 - Do not add runtime network access, remote OID lookup, telemetry, remote corpus
   loading, document upload, or Resolver-owned cross-window messaging.
 - DerEditor's same-origin New Window actions may use short-lived local browser
-  storage to open selected DER in the same Viewer.
+  storage to open selected DER in the standalone DerEditor Viewer.
 - Keep all viewer assets local. The local Node.js server serves static files only.
 
 ## Conventions

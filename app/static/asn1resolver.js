@@ -49,7 +49,8 @@
     const derEditorInstance = derEditorApi.init({
       mount: elements.derEditorMount,
       editable: true,
-      oidResolver: core.oidResolver
+      oidResolver: core.oidResolver,
+      newWindowUrl: 'dereditor.html'
     });
     const stopPaneResizers = initializePaneResizers(elements);
     let analysisSequence = 0;

@@ -29,7 +29,7 @@
     "registry": "https://registry.npmjs.org/"
   },
   "scripts": {
-    "check": "node --check app/static/asn1resolver-core.js && node --check app/static/asn1resolver.js && node --check app/server.js && node --check scripts/audit-offline.js && node --check scripts/prepare-pages.js && node --check scripts/prepare-release.mjs && node --check scripts/smoke-package.js",
+    "check": "node --check app/static/asn1resolver-core.js && node --check app/static/asn1resolver.js && node --check app/static/dereditor-host.js && node --check app/server.js && node --check scripts/audit-offline.js && node --check scripts/prepare-pages.js && node --check scripts/prepare-release.mjs && node --check scripts/smoke-package.js",
     "test": "node --test test/*.test.js",
     "test:package": "node scripts/smoke-package.js",
     "audit:offline": "node scripts/audit-offline.js",

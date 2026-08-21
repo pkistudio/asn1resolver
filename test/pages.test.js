@@ -18,6 +18,7 @@ test('Pages artifact contains only local viewer assets and DerEditor', (t) => {
     ...PUBLIC_FILES,
     path.join('vendor', 'dereditor-core.js'),
     path.join('vendor', 'dereditor.js'),
+    path.join('vendor', 'dereditor.ico'),
     path.join('vendor', 'pkistudio.ico')
   ]);
   assert.deepEqual(new Set(listFiles(outputRoot)), expectedPaths);
@@ -28,6 +29,12 @@ test('Pages artifact contains only local viewer assets and DerEditor', (t) => {
   assert.match(index, /style-src 'self' 'unsafe-inline'/);
   assert.match(index, /<link rel="icon" sizes="any" href="vendor\/pkistudio\.ico">/);
   assert.doesNotMatch(index, /(?:src|href)="https?:/);
+
+  const derEditorPage = fs.readFileSync(path.join(outputRoot, 'dereditor.html'), 'utf8');
+  assert.match(derEditorPage, /<title>DerEditor<\/title>/);
+  assert.match(derEditorPage, /connect-src 'none'/);
+  assert.match(derEditorPage, /src="dereditor-host\.js"/);
+  assert.doesNotMatch(derEditorPage, /(?:src|href)="https?:/);
 
   const deployedDerEditor = fs.readFileSync(path.join(outputRoot, 'vendor', 'dereditor-core.js'));
   const installedDerEditor = fs.readFileSync(require.resolve('@pkistudio/dereditor'));
@@ -40,6 +47,10 @@ test('Pages artifact contains only local viewer assets and DerEditor', (t) => {
   const deployedIcon = fs.readFileSync(path.join(outputRoot, 'vendor', 'pkistudio.ico'));
   const installedIcon = fs.readFileSync(require.resolve('@pkistudio/dereditor/pkistudio.ico'));
   assert.deepEqual(deployedIcon, installedIcon);
+
+  const deployedDerEditorIcon = fs.readFileSync(path.join(outputRoot, 'vendor', 'dereditor.ico'));
+  const installedDerEditorIcon = fs.readFileSync(require.resolve('@pkistudio/dereditor/dereditor.ico'));
+  assert.deepEqual(deployedDerEditorIcon, installedDerEditorIcon);
   assert.throws(() => preparePages(outputRoot), /output already exists/);
 });
 

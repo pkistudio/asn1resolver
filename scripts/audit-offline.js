@@ -21,7 +21,9 @@ assert.deepEqual(
 const runtimeFiles = [
   'app/static/asn1resolver-core.js',
   'app/static/asn1resolver.js',
-  'app/static/index.html'
+  'app/static/index.html',
+  'app/static/dereditor.html',
+  'app/static/dereditor-host.js'
 ];
 
 const forbidden = [
@@ -85,14 +87,27 @@ assert.match(indexSource, /style-src 'self' 'unsafe-inline'/, 'Pages CSP must al
 assert.match(indexSource, /href="vendor\/pkistudio\.ico"/, 'viewer must use the local PkiStudio icon');
 assert.match(indexSource, /src="vendor\/dereditor\.js"/, 'viewer must load the local DerEditor Viewer');
 
+const derEditorPageSource = fs.readFileSync(path.join(ROOT, 'app/static/dereditor.html'), 'utf8');
+assert.match(derEditorPageSource, /<title>DerEditor<\/title>/, 'new-window page must be DerEditor');
+assert.match(derEditorPageSource, /connect-src 'none'/, 'DerEditor page CSP must prohibit browser connections');
+assert.match(derEditorPageSource, /href="vendor\/dereditor\.ico"/, 'DerEditor page must use its local icon');
+assert.match(derEditorPageSource, /src="dereditor-host\.js"/, 'DerEditor page must load its local host');
+
 const pkistudioIcon = require.resolve('@pkistudio/dereditor/pkistudio.ico');
+const derEditorIcon = require.resolve('@pkistudio/dereditor/dereditor.ico');
 const derEditorViewer = require.resolve('@pkistudio/dereditor/viewer');
 assert.ok(fs.statSync(pkistudioIcon).isFile(), 'PkiStudio icon must resolve through the DerEditor package export');
+assert.ok(fs.statSync(derEditorIcon).isFile(), 'DerEditor icon must resolve through the DerEditor package export');
 assert.ok(fs.statSync(derEditorViewer).isFile(), 'DerEditor Viewer must resolve through its package export');
 assert.match(
   serverSource,
   /require\.resolve\('@pkistudio\/dereditor\/pkistudio\.ico'\)/,
   'local server must source the PkiStudio icon through the DerEditor package export'
+);
+assert.match(
+  serverSource,
+  /require\.resolve\('@pkistudio\/dereditor\/dereditor\.ico'\)/,
+  'local server must source the DerEditor icon through its package export'
 );
 assert.match(
   serverSource,
@@ -102,10 +117,15 @@ assert.match(
 
 const viewerSource = fs.readFileSync(path.join(ROOT, 'app/static/asn1resolver.js'), 'utf8');
 assert.match(viewerSource, /oidResolver: core\.oidResolver/, 'DerEditor must use the local OID resolver');
+assert.match(viewerSource, /newWindowUrl: 'dereditor\.html'/, 'new-window actions must open standalone DerEditor');
 assert.doesNotMatch(
   viewerSource,
   /data-node-action="send-new-window"/,
   'Resolver must not override DerEditor same-origin new-window actions'
 );
+
+const derEditorHostSource = fs.readFileSync(path.join(ROOT, 'app/static/dereditor-host.js'), 'utf8');
+assert.match(derEditorHostSource, /oidResolver: root\.Asn1Resolver\.oidResolver/, 'standalone DerEditor must use the local OID resolver');
+assert.match(derEditorHostSource, /newWindowUrl: 'dereditor\.html'/, 'nested new-window actions must remain in DerEditor');
 
 process.stdout.write('Offline audit passed: one dependency, local DerEditor Viewer, local and Pages CSP, loopback server, and no resolver connection APIs.\n');

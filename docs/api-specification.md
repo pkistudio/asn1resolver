@@ -230,8 +230,8 @@ optional `derEditor` Viewer API override. It returns an instance with:
 
 The left document pane is the editable DerEditor Viewer and supports its local
 file input, clipboard input, drag and drop, editing, save, tree tools, Close,
-About, and same-origin New Window features. Candidate analysis refreshes
-automatically after DerEditor loads or changes a document, including a document
-restored by DerEditor in a new window. The Resolver shell supports session-local
-definition corpora, candidate selection, and a local API log. It contains no
-remote-corpus API.
+About, and same-origin New Window features. New Window actions open the selected
+DER in a standalone DerEditor page rather than another Resolver shell. Candidate
+analysis refreshes automatically after the embedded DerEditor loads or changes a
+document. The Resolver shell supports session-local definition corpora,
+candidate selection, and a local API log. It contains no remote-corpus API.

@@ -29,6 +29,7 @@ test('the viewer uses the PkiStudio desktop presentation', () => {
   assert.match(viewerSource, /derEditorApi\.init\(\{/);
   assert.match(viewerSource, /editable: true/);
   assert.match(viewerSource, /oidResolver: core\.oidResolver/);
+  assert.match(viewerSource, /newWindowUrl: 'dereditor\.html'/);
   assert.match(viewerSource, /new root\.MutationObserver/);
   assert.match(viewerSource, /instance\.getNodeBytes/);
   assert.match(viewerSource, /derEditorObserver\.observe[\s\S]+queueDerEditorSynchronization\(\)/);
@@ -98,10 +99,28 @@ test('the viewer server binds to loopback and serves only local static assets', 
   assert.equal(vendorViewer.statusCode, 200);
   assert.deepEqual(vendorViewer.bytes, fs.readFileSync(require.resolve('@pkistudio/dereditor/viewer')));
 
+  const derEditorPage = await request(address.port, '/dereditor.html');
+  assert.equal(derEditorPage.statusCode, 200);
+  assert.match(derEditorPage.headers['content-security-policy'], /connect-src 'none'/);
+  assert.match(derEditorPage.body, /<title>DerEditor<\/title>/);
+  assert.match(derEditorPage.body, /src="dereditor-host\.js"/);
+  assert.doesNotMatch(derEditorPage.body, /asn1resolver\.js/);
+
+  const derEditorHost = await request(address.port, '/dereditor-host.js');
+  assert.equal(derEditorHost.statusCode, 200);
+  assert.match(derEditorHost.body, /root\.DerEditor\.init/);
+  assert.match(derEditorHost.body, /oidResolver: root\.Asn1Resolver\.oidResolver/);
+  assert.match(derEditorHost.body, /newWindowUrl: 'dereditor\.html'/);
+
   const icon = await request(address.port, '/vendor/pkistudio.ico');
   assert.equal(icon.statusCode, 200);
   assert.equal(icon.headers['content-type'], 'image/x-icon');
   assert.deepEqual(icon.bytes, fs.readFileSync(require.resolve('@pkistudio/dereditor/pkistudio.ico')));
+
+  const derEditorIcon = await request(address.port, '/vendor/dereditor.ico');
+  assert.equal(derEditorIcon.statusCode, 200);
+  assert.equal(derEditorIcon.headers['content-type'], 'image/x-icon');
+  assert.deepEqual(derEditorIcon.bytes, fs.readFileSync(require.resolve('@pkistudio/dereditor/dereditor.ico')));
 
   const styles = await request(address.port, '/styles.css');
   assert.equal(styles.statusCode, 200);
