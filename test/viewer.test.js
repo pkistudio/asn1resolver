@@ -5,12 +5,13 @@ const fs = require('node:fs');
 const http = require('node:http');
 const path = require('node:path');
 const test = require('node:test');
+const { version: packageVersion } = require('../package.json');
 const viewer = require('../app/static/asn1resolver.js');
 const { createServer, LOCAL_HOST } = require('../app/server.js');
 
 test('the CommonJS viewer entry point is import-safe without a DOM', () => {
-  assert.equal(viewer.version, '0.1.0');
-  assert.equal(viewer.core.VERSION, '0.1.0');
+  assert.equal(viewer.version, packageVersion);
+  assert.equal(viewer.core.VERSION, packageVersion);
   assert.equal(viewer.autoInit(), null);
   assert.throws(() => viewer.init(), /requires a browser DOM/);
 });

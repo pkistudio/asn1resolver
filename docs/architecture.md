@@ -1,6 +1,6 @@
 # ASN.1 Resolver Architecture
 
-Version: 0.1.0
+Version: 0.1.1
 
 ## Purpose
 

@@ -16,7 +16,7 @@
 })(typeof globalThis !== 'undefined' ? globalThis : undefined, (derEditor, derEditorOidResolver) => {
   'use strict';
 
-  const VERSION = '0.1.0';
+  const VERSION = '0.1.1';
 
   const TAG_CLASS_NAMES = Object.freeze([
     'universal',

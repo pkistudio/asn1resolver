@@ -10,7 +10,7 @@ The resolver and its standalone viewer run locally. Document bytes, ASN.1
 definitions, candidate reports, and OID lookups are not sent to a remote
 service.
 
-Current version: 0.1.0
+Current version: 0.1.1
 
 ## Independence
 
