@@ -122,9 +122,12 @@ makes tied structural ambiguity repeatable. Evidence describes successful
 matches; diagnostics describe absent, unexpected, unsupported, or mismatched
 structure; ambiguities record choices that cannot be distinguished reliably.
 
-The built-in PKI layer adds a narrow RFC 8017 shape guard for `RSAPublicKey` and
-context filters for public-key versus signature subtrees. These checks remain
-structural and deterministic.
+The built-in PKI layer adds a narrow RFC 8017 shape guard for `RSAPublicKey`,
+context filters for public-key versus signature subtrees, and a CMS signal for
+a content-type OID followed by `[0] EXPLICIT` content. The CMS signal keeps a
+structurally compatible `AlgorithmIdentifier` as a weaker alternative while
+ranking `ContentInfo` first and explaining why. These checks remain local and
+deterministic.
 
 ## Release and dependency discipline
 

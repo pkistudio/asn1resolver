@@ -202,6 +202,10 @@ reports. A hypothesis adds an annotated tree and alternatives.
 - `getPkiProfileTypeNames(profileOrProfiles)`
 
 Supported profile names are `components`, `x509`, `pkcs10`, `pkcs8`, and `cms`.
+Within the built-in PKI corpus, a CMS content-type OID followed by
+context-specific `[0]` constructed content is reported as strong `ContentInfo`
+evidence. A structurally compatible `AlgorithmIdentifier` remains visible with
+a lower score, an informational diagnostic, and an ambiguity note.
 
 ## Viewer API
 

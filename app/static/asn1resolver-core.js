@@ -939,15 +939,16 @@
       .filter((target) => isIncludedTarget(target, options))
       .map(({ module, definition }) => {
         const result = matchType(node, definition.type, module, definition.name, '$', corpus);
-        const score = clampScore(applySemanticCandidateConstraints(node, module.name, definition.name, result.score));
+        const semantic = applySemanticCandidateConstraints(node, module.name, definition.name, result.score);
+        const score = clampScore(semantic.score);
         return {
           typeName: definition.name,
           moduleName: module.name,
           score,
           confidence: confidenceFromScore(score),
-          evidence: result.evidence.map((item) => item.message),
-          diagnostics: result.diagnostics,
-          ambiguities: result.ambiguities,
+          evidence: [...result.evidence.map((item) => item.message), ...semantic.evidence],
+          diagnostics: [...result.diagnostics, ...semantic.diagnostics],
+          ambiguities: uniqueStrings([...result.ambiguities, ...semantic.ambiguities]),
           matchedPaths: result.matchedPaths
         };
       })
@@ -966,8 +967,42 @@
   }
 
   function applySemanticCandidateConstraints(node, moduleName, typeName, score) {
-    if (moduleName === 'PkiComponents' && typeName === 'RSAPublicKey' && !isRfc8017RsaPublicKey(node)) return 0;
-    return score;
+    const semantic = { score, evidence: [], diagnostics: [], ambiguities: [] };
+    if (moduleName !== 'PkiComponents') return semantic;
+    if (typeName === 'RSAPublicKey' && !isRfc8017RsaPublicKey(node)) {
+      semantic.score = 0;
+      return semantic;
+    }
+
+    const cmsSignal = getCmsContentInfoSignal(node);
+    if (!cmsSignal) return semantic;
+    if (typeName === 'ContentInfo') {
+      semantic.evidence.push(`CMS content-type OID ${cmsSignal.oid} followed by [0] EXPLICIT content strongly supports ContentInfo.`);
+    } else if (typeName === 'AlgorithmIdentifier') {
+      semantic.score *= 0.75;
+      semantic.diagnostics.push({
+        severity: 'info',
+        path: '$',
+        message: `CMS content-type OID ${cmsSignal.oid} followed by [0] EXPLICIT content favors ContentInfo over AlgorithmIdentifier.`
+      });
+      semantic.ambiguities.push('The root is structurally compatible with AlgorithmIdentifier, but its CMS OID and explicit content are stronger ContentInfo evidence.');
+    }
+    return semantic;
+  }
+
+  function getCmsContentInfoSignal(node) {
+    const children = node.children || [];
+    const oid = children[0]?.oid;
+    const content = children[1];
+    if (node.tagClass !== 'universal' || node.tagNumber !== 16 || !node.constructed) return undefined;
+    if (children.length !== 2 || !isCmsContentTypeOid(oid)) return undefined;
+    if (content.tagClass !== 'context' || content.tagNumber !== 0 || !content.constructed) return undefined;
+    return { oid };
+  }
+
+  function isCmsContentTypeOid(oid) {
+    return typeof oid === 'string'
+      && (oid.startsWith('1.2.840.113549.1.7.') || oid.startsWith('1.2.840.113549.1.9.16.1.'));
   }
 
   function isRfc8017RsaPublicKey(node) {
