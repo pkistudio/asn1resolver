@@ -1,0 +1,54 @@
+'use strict';
+
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const ROOT = path.resolve(__dirname, '..');
+const packageJson = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
+const dependencyNames = Object.keys(packageJson.dependencies || {});
+
+assert.deepEqual(
+  dependencyNames,
+  ['@pkistudio/dereditor'],
+  '@pkistudio/dereditor must be the only runtime dependency'
+);
+
+const runtimeFiles = [
+  'app/static/asn1resolver-core.js',
+  'app/static/asn1resolver.js',
+  'app/static/index.html'
+];
+
+const forbidden = [
+  ['network request API', /\bfe(?:tch)\s*\(/],
+  ['legacy request API', /XMLHttpRequest/],
+  ['socket API', /WebSocket/],
+  ['event stream API', /EventSource/],
+  ['beacon API', /sendBeacon/],
+  ['cross-window messaging', /postMessage/],
+  ['new-window transfer', /window\s*\.\s*open\s*\(/],
+  ['absolute network URL', /https?:\/\//]
+];
+
+for (const relativePath of runtimeFiles) {
+  const source = fs.readFileSync(path.join(ROOT, relativePath), 'utf8');
+  for (const [label, pattern] of forbidden) {
+    assert.doesNotMatch(source, pattern, `${relativePath} contains a forbidden ${label}`);
+  }
+}
+
+const lockPath = path.join(ROOT, 'package-lock.json');
+if (fs.existsSync(lockPath)) {
+  const lock = JSON.parse(fs.readFileSync(lockPath, 'utf8'));
+  const installedPackages = Object.keys(lock.packages || {}).filter((name) => name.startsWith('node_modules/'));
+  assert.deepEqual(installedPackages, ['node_modules/@pkistudio/dereditor']);
+} else {
+  assert.ok(require.resolve('@pkistudio/dereditor'), 'installed package must resolve DerEditor');
+}
+
+const serverSource = fs.readFileSync(path.join(ROOT, 'app/server.js'), 'utf8');
+assert.match(serverSource, /const LOCAL_HOST = '127\.0\.0\.1'/, 'local viewer server must bind to loopback');
+assert.match(serverSource, /connect-src 'none'/, 'viewer CSP must prohibit browser connections');
+
+process.stdout.write('Offline audit passed: one dependency, local assets, loopback server, and no runtime connection APIs.\n');
