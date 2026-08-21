@@ -86,6 +86,10 @@ Open `http://localhost:8080/`. Files, pasted input, local ASN.1 corpora, OID
 resolution, and downloaded reports remain on the local machine. The Node.js
 service only serves static package files.
 
+The same local-only viewer is deployed to
+[GitHub Pages](https://pkistudio.github.io/asn1resolver/). Pages receives only
+static application assets; selected files and pasted data stay in the browser.
+
 ## Development
 
 ```sh
@@ -101,8 +105,9 @@ See [the architecture notes](docs/architecture.md) and
 offline boundaries. Release preparation is documented in
 [the release process](docs/release-process.md), with separate
 [npm publishing](docs/npm-publishing.md) and
-[GitHub prerequisite](docs/github-prerequisites.md) guides. The current notes
-are in [the v0.1.0 release notes](docs/releases/v0.1.0.md).
+[GitHub prerequisite](docs/github-prerequisites.md) guides. Pages packaging and
+deployment are described in [the deployment guide](docs/deployment.md). The
+current notes are in [the v0.1.0 release notes](docs/releases/v0.1.0.md).
 
 ## License
 

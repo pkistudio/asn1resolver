@@ -92,7 +92,7 @@ provenance for this public package and repository.
 ## Normal publication
 
 1. Prepare and merge the next version metadata and release notes.
-2. Wait for CI on the exact `main` commit.
+2. Wait for the Pages deployment on the exact `main` commit.
 3. Run **Release** with `confirmation: RELEASE`.
 4. Run **Publish to npm** with `authentication: trusted` and
    `confirmation: NPM_RELEASE`.

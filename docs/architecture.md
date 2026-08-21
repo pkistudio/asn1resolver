@@ -79,9 +79,12 @@ binds to `127.0.0.1`, accepts only `GET` and `HEAD`, and serves a fixed local
 static root plus the installed DerEditor Core file. It does not accept document
 data.
 
-The page Content Security Policy sets `connect-src 'none'`. The
+The page Content Security Policy sets `connect-src 'none'` in both the local
+server response and the HTML document used by GitHub Pages. The
 `scripts/audit-offline.js` check independently scans runtime sources and the
-dependency lockfile for violations.
+dependency lockfile for violations. Pages packaging copies only local viewer
+assets and the installed DerEditor browser entry point; it does not introduce
+a build system or new runtime ownership.
 
 ## Schema model
 

@@ -7,9 +7,22 @@ actions used by the workflows. Under **Settings → Actions → General**, enabl
 Actions and set workflow permissions to **Read and write permissions**. Each
 workflow still narrows `GITHUB_TOKEN` through its own `permissions` block.
 
-The Release workflow needs `actions: read` to verify exact-commit CI and
-`contents: write` to create a tag and GitHub Release. The npm workflow needs
-`contents: read` and `id-token: write` for npm Trusted Publishing.
+The Pages workflow needs `contents: read`, `pages: write`, and `id-token: write`.
+The Release workflow needs `deployments: read` to verify the exact-commit Pages
+deployment and `contents: write` to create a tag and GitHub Release. The npm
+workflow needs `contents: read` and `id-token: write` for npm Trusted
+Publishing.
+
+## GitHub Pages environment
+
+Under **Settings → Pages → Build and deployment**, set **Source** to **GitHub
+Actions**. Do not create or maintain a `gh-pages` branch.
+
+Confirm that the case-sensitive `github-pages` environment exists and allows
+only branch `main`. It must have no required reviewers, wait timer, custom
+protection rules, secrets, or variables. Every successful push deployment is
+verified byte-for-byte before the environment reports success. See
+[GitHub Pages deployment](deployment.md) for the complete model.
 
 ## npm environment
 
@@ -63,7 +76,9 @@ OIDC Trusted Publishing.
 ## Readiness checklist
 
 - Actions and required GitHub-owned actions are enabled.
-- The current `main` commit has a successful CI run.
+- Pages uses GitHub Actions as its publishing source.
+- `github-pages` exists, allows `main`, and has no manual gate.
+- The current `main` commit has a successful `github-pages` deployment.
 - `npm` exists, allows `main`, and has no manual gate.
 - The first-publish `NPM_TOKEN` exists only until Trusted Publishing works.
 - npm Trusted Publisher fields exactly match this repository and workflow.

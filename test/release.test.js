@@ -21,18 +21,33 @@ test('resolves stable release versions without a v prefix', async () => {
   await assert.rejects(resolveVersion('--version', 'v1.2.3'), /without a v prefix/);
 });
 
-test('release workflow requires exact-main CI and pre-merged metadata', async () => {
+test('release workflow requires an exact-commit Pages deployment and pre-merged metadata', async () => {
   const workflow = await fs.readFile(path.join(root, '.github', 'workflows', 'release.yml'), 'utf8');
   assert.match(workflow, /workflow_dispatch:/);
-  assert.match(workflow, /actions: read/);
   assert.match(workflow, /contents: write/);
-  assert.match(workflow, /actions\/workflows\/ci\.yml\/runs/);
-  assert.match(workflow, /head_sha=\$release_sha/);
+  assert.match(workflow, /deployments: read/);
+  assert.match(workflow, /deployments\?sha=\$release_sha&environment=github-pages/);
+  assert.match(workflow, /deployment_state.*success/s);
   assert.match(workflow, /prepare-release\.mjs resolve/);
   assert.match(workflow, /prepare-release\.mjs apply/);
+  assert.match(workflow, /npm run pages:prepare/);
   assert.match(workflow, /Require pre-merged version metadata/);
   assert.match(workflow, /gh release create/);
   assert.match(workflow, /--verify-tag/);
+});
+
+test('Pages workflow validates, deploys, and compares every published file', async () => {
+  const workflow = await fs.readFile(path.join(root, '.github', 'workflows', 'pages.yml'), 'utf8');
+  assert.match(workflow, /push:\n\s+branches:\n\s+- main/);
+  assert.match(workflow, /workflow_dispatch:/);
+  assert.match(workflow, /pages: write/);
+  assert.match(workflow, /id-token: write/);
+  assert.match(workflow, /npm run pages:prepare/);
+  assert.match(workflow, /actions\/upload-pages-artifact@v5/);
+  assert.match(workflow, /environment:\n\s+name: github-pages/);
+  assert.match(workflow, /actions\/deploy-pages@v5/);
+  assert.match(workflow, /find "\$source_dir" -type f -print0/);
+  assert.match(workflow, /cmp --silent "\$source_file" "\$target_file"/);
 });
 
 test('npm workflow publishes only stable GitHub Releases with bootstrap or OIDC', async () => {

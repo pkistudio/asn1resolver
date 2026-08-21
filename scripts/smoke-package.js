@@ -81,12 +81,14 @@ async function main() {
       'app/static/styles.css',
       'docs/api-specification.md',
       'docs/architecture.md',
+      'docs/deployment.md',
       'docs/github-prerequisites.md',
       'docs/npm-publishing.md',
       'docs/release-process.md',
       `docs/releases/v${EXPECTED_VERSION}.md`,
       'package.json',
       'scripts/audit-offline.js',
+      'scripts/prepare-pages.js',
       'scripts/prepare-release.mjs',
       'scripts/smoke-package.js'
     ]) {

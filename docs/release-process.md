@@ -6,11 +6,13 @@ GitHub Releases are manual. A push, pull request, merge, or successful CI run
 does not create a tag or Release. `.github/workflows/release.yml` requires the
 operator to type `RELEASE` and releases only the current default-branch commit.
 
-The workflow requires a successful `main` CI run for the exact commit being
-released. It then validates version metadata and package contents, creates an
-annotated numeric tag such as `0.1.0`, and creates a published stable GitHub
-Release with the same version-only title and an empty description. It does not
-publish to npm; npm publication is a separate workflow.
+The workflow requires a successful `github-pages` deployment for the exact
+`main` commit being released. The Pages workflow runs the full validation and
+verifies the deployed files byte-for-byte. Release then validates version
+metadata, package contents, and the Pages artifact again, creates an annotated
+numeric tag such as `0.1.0`, and creates a published stable GitHub Release with
+the same version-only title and an empty description. It does not publish to
+npm; npm publication is a separate workflow.
 
 ## Version preparation
 
@@ -26,6 +28,7 @@ npm run check
 npm run audit:offline
 npm audit --omit=dev
 npm run pack:dry-run
+npm run pages:prepare
 git diff --check
 ```
 
@@ -45,7 +48,7 @@ GitHub Releases use numeric tags; the initial automated Release is `0.1.0`.
 ## Creating a GitHub Release
 
 1. Merge the version-preparation pull request.
-2. Wait for **CI** to succeed for the resulting `main` commit.
+2. Wait for **Deploy GitHub Pages** to succeed for the resulting `main` commit.
 3. Open **Actions → Release → Run workflow**.
 4. Select `main`.
 5. Enter the exact `version`, or leave it empty and choose an increment.
@@ -74,9 +77,9 @@ GH_TOKEN="$ASN1RESOLVER_GH_TOKEN" \
 
 Use the version already merged into `main`. The agent must wait for the
 workflow to succeed and verify that the annotated numeric tag resolves to the
-same commit as the successful CI run before starting npm publication. Do not
-fall back to `GITHUB_TOKEN` or another project's Codespaces secret when
-dispatch is denied.
+same commit as the successful Pages deployment before starting npm
+publication. Do not fall back to `GITHUB_TOKEN` or another project's
+Codespaces secret when dispatch is denied.
 
 ## Publishing the Release to npm
 
