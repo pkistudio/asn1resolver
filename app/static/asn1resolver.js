@@ -352,7 +352,7 @@
   }
 
   function constrainDerEditorToLocalPane(instance) {
-    const blockedActions = '[data-node-action="send-to"], [data-node-action="send-new-window"], [data-node-action="send-new-window-extracted"]';
+    const blockedActions = '[data-node-action="send-new-window"], [data-node-action="send-new-window-extracted"]';
     const style = root.document.createElement('style');
     style.textContent = `${blockedActions} { display: none !important; }`;
     instance.root.prepend(style);
