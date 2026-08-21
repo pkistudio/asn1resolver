@@ -1,0 +1,74 @@
+# GitHub Pages Deployment
+
+## Deployment model
+
+`.github/workflows/pages.yml` deploys after every push to `main` and can also
+be started manually. The validation job installs from the lockfile, audits
+production dependencies, runs the complete test and package-smoke suites,
+checks JavaScript syntax, enforces the offline boundary, and inspects the npm
+package.
+
+The project remains build-free. `npm run pages:prepare` deterministically
+copies the browser viewer, stylesheet, and Core into `dist`, then copies the
+browser entry point from the installed `@pkistudio/dereditor` package into
+`dist/vendor`. No bundler, transpiler, remote resource, or additional runtime
+dependency is introduced.
+
+Only the validated `dist` directory is uploaded as the Pages artifact. The
+deploy job publishes it to the `github-pages` environment, downloads every
+public file, and compares it byte-for-byte with the retained output. The
+expected site is:
+
+```text
+https://pkistudio.github.io/asn1resolver/
+```
+
+The Release workflow refuses to release a `main` commit until that exact
+commit has a successful `github-pages` deployment.
+
+## Local-only policy on Pages
+
+GitHub Pages cannot provide this project's local server headers, so
+`app/static/index.html` embeds the same Content Security Policy. In particular,
+`connect-src 'none'` prevents the deployed viewer from making browser network
+connections. All scripts and styles use relative paths and are included in the
+artifact. Files selected in the viewer remain browser-local and are never sent
+to the Pages host.
+
+The Pages workflow scans the complete runtime artifact for remote URL and
+transport APIs before deployment. The scan and CSP protect the architectural
+boundary; the post-deployment byte comparison proves that Pages serves the
+validated files.
+
+## Repository setup
+
+An administrator must open **Settings → Pages → Build and deployment** and set
+**Source** to **GitHub Actions**. Do not create a `gh-pages` branch.
+
+Under **Settings → Environments**, confirm an environment named exactly
+`github-pages` exists. Configure it to allow only `main`, with no required
+reviewers, wait timer, custom protection rules, secrets, or variables. The
+workflow uses only `contents: read`, `pages: write`, and `id-token: write`.
+
+## Local verification
+
+From a clean checkout where `dist` does not already exist:
+
+```sh
+npm ci
+npm test
+npm run test:package
+npm run check
+npm run audit:offline
+npm run pack:dry-run
+npm run pages:prepare
+```
+
+Open `dist/index.html` through a local static HTTP server if visual inspection
+is needed. Relative asset paths allow the same directory to work beneath the
+repository subpath.
+
+GitHub documents the required artifact/deploy job model in
+[Using custom workflows with GitHub Pages](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages)
+and the source setting in
+[Configuring a publishing source](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site).
