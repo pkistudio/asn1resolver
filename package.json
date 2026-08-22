@@ -1,6 +1,6 @@
 {
   "name": "@pkistudio/asn1resolver",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "description": "Local-only explainable ASN.1 definition candidate resolver built on DerEditor.",
   "repository": {
     "type": "git",
