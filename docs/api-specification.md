@@ -234,4 +234,7 @@ About, and same-origin New Window features. New Window actions open the selected
 DER in a standalone DerEditor page rather than another Resolver shell. Candidate
 analysis refreshes automatically after the embedded DerEditor loads or changes a
 document. The Resolver shell supports session-local definition corpora,
-candidate selection, and a local API log. It contains no remote-corpus API.
+candidate selection, and a local API log. Candidate results are presented as an
+expandable root/subtree tree with local alternative menus. The selected pane
+groups evidence, diagnostics, ambiguities, matched paths, and encoded bytes into
+labeled cards. It contains no remote-corpus API.

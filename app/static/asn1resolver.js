@@ -35,7 +35,10 @@
       }],
       logs: [],
       selectedCandidate: null,
+      selectedSelection: null,
       candidateSelections: [],
+      selectedRootCandidates: new Map(),
+      selectedSubtreeCandidates: new Map(),
       lastInput: null,
       lastParseOptions: null
     };
@@ -92,6 +95,9 @@
         if (sequence !== analysisSequence) return report;
         state.report = report;
         state.selectedCandidate = report.roots[0]?.candidates[0] || null;
+        state.selectedSelection = null;
+        state.selectedRootCandidates.clear();
+        state.selectedSubtreeCandidates.clear();
         renderReport(elements, state);
         const candidateCount = report.roots.reduce((sum, reportRoot) => sum + reportRoot.candidates.length, 0);
         const elapsed = Math.max(0, performance.now() - startedAt).toFixed(1);
@@ -102,7 +108,9 @@
         if (sequence !== analysisSequence) return null;
         state.report = null;
         state.selectedCandidate = null;
+        state.selectedSelection = null;
         elements.candidates.innerHTML = '<p class="ar-empty">No candidates.</p>';
+        elements.candidateNotice.textContent = error.message;
         elements.details.textContent = '';
         elements.detailSummary.textContent = 'None';
         setStatus(elements.status, error.message, 'error');
@@ -121,10 +129,14 @@
       state.sourceName = null;
       state.report = null;
       state.selectedCandidate = null;
+      state.selectedSelection = null;
       state.candidateSelections.length = 0;
+      state.selectedRootCandidates.clear();
+      state.selectedSubtreeCandidates.clear();
       state.lastInput = null;
       state.lastParseOptions = null;
       elements.candidates.innerHTML = '<p class="ar-empty">No candidates yet.</p>';
+      elements.candidateNotice.textContent = 'Candidate results will appear after input is loaded.';
       elements.details.textContent = 'Select a candidate to inspect its evidence and diagnostics.';
       elements.detailSummary.textContent = 'None';
       setStatus(elements.status, message, 'info');
@@ -187,15 +199,38 @@
     elements.closeAboutButton.addEventListener('click', () => closeDialog(elements.aboutDialog));
 
     elements.candidates.addEventListener('click', (event) => {
-      const button = event.target.closest('[data-selection-index]');
-      if (!button || !state.report) return;
-      state.selectedCandidate = state.candidateSelections[Number(button.dataset.selectionIndex)] || null;
-      renderCandidateDetails(elements.details, elements.detailSummary, state.selectedCandidate, state.sourceName);
-      for (const candidateButton of elements.candidates.querySelectorAll('[data-selection-index]')) {
-        const selected = candidateButton === button;
-        candidateButton.classList.toggle('selected', selected);
-        candidateButton.setAttribute('aria-pressed', String(selected));
+      const menuToggle = event.target.closest('[data-alternative-menu]');
+      if (menuToggle) {
+        event.preventDefault();
+        event.stopPropagation();
+        toggleCandidateAlternativeMenu(elements.candidates, menuToggle);
+        return;
       }
+
+      const selectable = event.target.closest('[data-selection-index]');
+      if (!selectable || !state.report) return;
+      const selection = state.candidateSelections[Number(selectable.dataset.selectionIndex)] || null;
+      if (!selection) return;
+      if (selectable.dataset.candidateAlternative === 'root') {
+        state.selectedRootCandidates.set(Number(selectable.dataset.rootIndex), candidateKey(selection.candidate));
+        state.selectedCandidate = selection.candidate;
+        renderReport(elements, state);
+        return;
+      }
+      if (selectable.dataset.candidateAlternative === 'subtree') {
+        state.selectedSubtreeCandidates.set(selectable.dataset.subtreePath, candidateKey(selection.candidate));
+        state.selectedCandidate = selection.candidate;
+        renderReport(elements, state);
+        return;
+      }
+      selectCandidate(elements, state, selection, selectable);
+    });
+
+    elements.candidates.addEventListener('keydown', (event) => {
+      const menuToggle = event.target.closest('[data-alternative-menu]');
+      if (!menuToggle || !['Enter', ' '].includes(event.key)) return;
+      event.preventDefault();
+      toggleCandidateAlternativeMenu(elements.candidates, menuToggle);
     });
 
     elements.corpusButton.addEventListener('click', () => {
@@ -306,7 +341,10 @@
           <div id="arWorkspaceResizer" class="ar-workspace-divider" role="separator" aria-label="Resize document and candidates" aria-controls="arDocumentPane arCandidatePane" aria-orientation="vertical" aria-valuemin="280" tabindex="0"></div>
           <section id="arCandidatePane" class="ar-pane ar-candidate-pane">
             <header class="ar-pane-menu"><h2>Candidates</h2></header>
-            <div id="arCandidates" class="ar-scroll"><p class="ar-empty">No candidates yet.</p></div>
+            <div class="ar-candidate-split">
+              <div id="arCandidates" class="ar-scroll ar-candidate-tree" aria-label="Candidate tree"><p class="ar-empty">No candidates yet.</p></div>
+            </div>
+            <div id="arCandidateNotice" class="ar-notice" role="status">Candidate results will appear after input is loaded.</div>
           </section>
         </section>
         <div id="arSelectedPaneResizer" class="ar-pane-divider" role="separator" aria-label="Resize selected candidate" aria-controls="arDetailPane" aria-orientation="horizontal" aria-valuemin="150" tabindex="0"></div>
@@ -315,7 +353,7 @@
             <strong>Selected candidate</strong>
             <span id="arSelectedCandidateSummary">None</span>
           </header>
-          <pre id="arDetails" class="ar-selected-detail">Select a candidate to inspect its evidence and diagnostics.</pre>
+          <div id="arDetails" class="ar-selected-detail">Select a candidate to inspect evidence, diagnostics, ambiguities, matched paths, and bytes.</div>
         </section>
         <div id="arLogPaneResizer" class="ar-pane-divider" role="separator" aria-label="Resize local API log" aria-controls="arLogPane" aria-orientation="horizontal" aria-valuemin="86" tabindex="0"></div>
         <section id="arLogPane" class="ar-log-pane" aria-label="Local API log">
@@ -386,6 +424,7 @@
       closeAboutButton: get('#arCloseAboutButton'),
       documentPane: get('#arDocumentPane'), derEditorMount: get('#arDerEditorMount'),
       candidatePane: get('#arCandidatePane'), candidates: get('#arCandidates'),
+      candidateNotice: get('#arCandidateNotice'),
       workspaceResizer: get('#arWorkspaceResizer'), selectedPaneResizer: get('#arSelectedPaneResizer'),
       logPaneResizer: get('#arLogPaneResizer'), detailPane: get('#arDetailPane'),
       logPane: get('#arLogPane'), details: get('#arDetails'), log: get('#arLog'),
@@ -574,49 +613,240 @@
   function renderReport(elements, state) {
     const roots = state.report?.roots || [];
     state.candidateSelections = [];
-    elements.candidates.innerHTML = roots.map((reportRoot) => {
-      const groups = [renderCandidateGroup(
-        `Root ${reportRoot.index + 1} · ${reportRoot.features.tagName}`,
-        reportRoot.candidates,
-        state
-      )];
-      for (const subtree of reportRoot.subtrees || []) {
-        if (subtree.candidates.length === 0) continue;
-        groups.push(renderCandidateGroup(`${subtree.path} · ${subtree.features.tagName}`, subtree.candidates, state));
-      }
-      return groups.join('');
-    }).join('');
-    const firstButton = elements.candidates.querySelector('[data-selection-index]');
-    if (firstButton) {
-      firstButton.classList.add('selected');
-      firstButton.setAttribute('aria-pressed', 'true');
-    }
-    if (!state.selectedCandidate) state.selectedCandidate = state.candidateSelections[0] || null;
-    renderCandidateDetails(elements.details, elements.detailSummary, state.selectedCandidate, state.sourceName);
+    elements.candidates.innerHTML = roots.length === 0
+      ? '<p class="ar-empty">No root TLV nodes were parsed.</p>'
+      : roots.map((reportRoot) => renderRootCandidateNode(reportRoot, state)).join('');
+
+    const selectedSelection = state.candidateSelections.find((selection) => selection.candidate === state.selectedCandidate)
+      || state.candidateSelections[0]
+      || null;
+    const selectedElement = selectedSelection
+      ? elements.candidates.querySelector(`[data-selection-index="${selectedSelection.index}"]`)
+      : null;
+    if (selectedSelection && selectedElement) selectCandidate(elements, state, selectedSelection, selectedElement);
+    else renderCandidateDetails(elements.details, elements.detailSummary, null);
+
+    const rootCandidateCount = roots.reduce((sum, reportRoot) => sum + reportRoot.candidates.length, 0);
+    const subtreeCount = roots.reduce((sum, reportRoot) => sum + (reportRoot.subtrees || []).length, 0);
+    elements.candidateNotice.textContent = `Resolved ${rootCandidateCount} root candidate(s) across ${roots.length} root node(s); ${subtreeCount} subtree report(s) using ${state.corpora.length} corpus/corpora.`;
   }
 
-  function renderCandidateGroup(label, candidates, state) {
-    const buttons = candidates.map((candidate) => {
-      const selectionIndex = state.candidateSelections.push(candidate) - 1;
-      return `<button type="button" class="ar-candidate" data-selection-index="${selectionIndex}" aria-pressed="false">
-        <span><strong>${escapeHtml(candidate.moduleName)}.${escapeHtml(candidate.typeName)}</strong><small>${candidate.confidence}</small></span>
-        <data value="${candidate.score}">${candidate.score.toFixed(4)}</data>
+  function renderRootCandidateNode(reportRoot, state) {
+    const subtrees = buildCandidateSubtreeTree(reportRoot.subtrees || []);
+    const candidate = selectMappedCandidate(reportRoot.candidates, state.selectedRootCandidates.get(reportRoot.index));
+    if (!candidate) {
+      return `<details class="ar-tree-node" open>
+        ${renderCandidateSummary(`Root ${reportRoot.index + 1}`, 'No candidates', null, subtrees.length > 0)}
+        ${renderCandidateChildren(subtrees, state)}
+      </details>`;
+    }
+
+    const context = `Root ${reportRoot.index + 1}`;
+    const selection = registerCandidateSelection(state, candidate, context, reportRoot.node?.encodedBytes);
+    const alternatives = renderCandidateAlternatives(reportRoot.candidates, candidate, state, {
+      kind: 'root',
+      rootIndex: reportRoot.index,
+      context,
+      bytes: reportRoot.node?.encodedBytes,
+      menuId: `ar-root-alternatives-${reportRoot.index}`
+    });
+    const hasChildren = subtrees.length > 0;
+    const note = `${context} · ${formatCandidateScore(candidate.score)} · ${candidate.confidence}`;
+    return `<details class="ar-tree-node ar-candidate-node">
+      ${renderCandidateSummary(formatCandidateName(candidate), note, selection.index, hasChildren, alternatives)}
+      ${renderCandidateChildren(subtrees, state)}
+    </details>`;
+  }
+
+  function renderCandidateChildren(nodes, state) {
+    if (nodes.length === 0) return '';
+    return `<div class="ar-tree-children">${nodes.map((node) => renderSubtreeCandidateNode(node, state)).join('')}</div>`;
+  }
+
+  function renderSubtreeCandidateNode(node, state) {
+    const { subtree, children } = node;
+    const candidate = selectMappedCandidate(subtree.candidates, state.selectedSubtreeCandidates.get(subtree.path));
+    if (!candidate) {
+      return `<details class="ar-tree-node ar-subtree-node" open>
+        ${renderCandidateSummary(subtree.features.tagName, `${subtree.path} · No candidates`, null, children.length > 0)}
+        ${renderCandidateChildren(children, state)}
+      </details>`;
+    }
+
+    const context = `Subtree ${subtree.path}`;
+    const selection = registerCandidateSelection(state, candidate, context, subtree.node?.encodedBytes);
+    const menuId = `ar-subtree-alternatives-${state.candidateSelections.length}-${safeDomId(subtree.path)}`;
+    const alternatives = renderCandidateAlternatives(subtree.candidates, candidate, state, {
+      kind: 'subtree',
+      subtreePath: subtree.path,
+      context,
+      bytes: subtree.node?.encodedBytes,
+      menuId
+    });
+    const note = `${subtree.path} · ${formatCandidateScore(candidate.score)} · ${candidate.confidence}`;
+    return `<details class="ar-tree-node ar-subtree-node">
+      ${renderCandidateSummary(formatCandidateName(candidate), note, selection.index, children.length > 0, alternatives)}
+      ${renderCandidateChildren(children, state)}
+    </details>`;
+  }
+
+  function renderCandidateSummary(label, note, selectionIndex, hasChildren, alternatives = '') {
+    const selectionAttributes = selectionIndex === null
+      ? ''
+      : ` data-selection-index="${selectionIndex}" tabindex="0"`;
+    const leafClass = hasChildren ? '' : ' ar-tree-leaf';
+    return `<summary class="${leafClass.trim()}"${selectionAttributes}>
+      <span class="ar-disclosure${hasChildren ? '' : ' ar-disclosure-hidden'}" aria-hidden="true"></span>
+      ${renderCandidateIcon(hasChildren, alternatives)}
+      <span class="ar-tree-label">${escapeHtml(label)}</span>
+      <span class="ar-tree-note">${escapeHtml(note)}</span>
+      ${alternatives}
+    </summary>`;
+  }
+
+  function renderCandidateIcon(hasChildren, alternatives) {
+    const icon = `<span class="ar-tree-icon ar-tree-icon-${hasChildren ? 'branch' : 'leaf'}" aria-hidden="true"></span>`;
+    if (!alternatives) return `<span class="ar-tree-icon-slot">${icon}</span>`;
+    const menuId = alternatives.match(/id="([^"]+)"/)?.[1] || '';
+    return `<span class="ar-tree-icon-action" role="button" tabindex="0" aria-label="Choose another candidate" aria-controls="${menuId}" aria-expanded="false" data-alternative-menu="${menuId}">${icon}</span>`;
+  }
+
+  function renderCandidateAlternatives(candidates, selectedCandidate, state, options) {
+    const alternatives = candidates.filter((candidate) => candidate !== selectedCandidate);
+    if (alternatives.length === 0) return '';
+    const items = alternatives.map((candidate) => {
+      const selection = registerCandidateSelection(state, candidate, options.context, options.bytes);
+      const location = options.kind === 'root'
+        ? `data-candidate-alternative="root" data-root-index="${options.rootIndex}"`
+        : `data-candidate-alternative="subtree" data-subtree-path="${escapeHtml(options.subtreePath)}"`;
+      return `<button type="button" class="ar-tree-item ar-candidate-item" role="menuitem" data-selection-index="${selection.index}" ${location} aria-pressed="false">
+        <span class="ar-tree-checkmark" aria-hidden="true"></span>
+        <span class="ar-tree-label">${escapeHtml(formatCandidateName(candidate))}</span>
+        <span class="ar-tree-note">${formatCandidateScore(candidate.score)}</span>
       </button>`;
     }).join('');
-    return `<section class="ar-root-candidates">
-      <h3>${escapeHtml(label)}</h3>
-      ${buttons || '<p class="ar-empty">No candidate above the score threshold.</p>'}
-    </section>`;
+    return `<div id="${options.menuId}" class="ar-tree-alternatives" role="menu" hidden>${items}</div>`;
   }
 
-  function renderCandidateDetails(target, summary, candidate, sourceName) {
-    if (!candidate) {
-      target.textContent = 'Select a candidate.';
+  function registerCandidateSelection(state, candidate, context, bytes) {
+    const selection = {
+      index: state.candidateSelections.length,
+      candidate,
+      context,
+      bytes: bytes instanceof Uint8Array ? bytes : null
+    };
+    state.candidateSelections.push(selection);
+    return selection;
+  }
+
+  function selectCandidate(elements, state, selection, selectedElement) {
+    state.selectedCandidate = selection.candidate;
+    state.selectedSelection = selection;
+    renderCandidateDetails(elements.details, elements.detailSummary, selection);
+    for (const candidateElement of elements.candidates.querySelectorAll('[data-selection-index]')) {
+      const selected = candidateElement === selectedElement;
+      candidateElement.classList.toggle('ar-tree-selected', selected);
+      if (candidateElement.matches('button')) candidateElement.setAttribute('aria-pressed', String(selected));
+      else if (selected) candidateElement.setAttribute('aria-current', 'true');
+      else candidateElement.removeAttribute('aria-current');
+    }
+    closeCandidateAlternativeMenus(elements.candidates);
+  }
+
+  function toggleCandidateAlternativeMenu(container, toggle) {
+    const menu = container.querySelector(`#${toggle.dataset.alternativeMenu}`);
+    if (!menu) return;
+    const willOpen = menu.hidden;
+    closeCandidateAlternativeMenus(container, menu);
+    menu.hidden = !willOpen;
+    toggle.setAttribute('aria-expanded', String(willOpen));
+  }
+
+  function closeCandidateAlternativeMenus(container, except = null) {
+    for (const menu of container.querySelectorAll('.ar-tree-alternatives')) {
+      if (menu === except) continue;
+      menu.hidden = true;
+      const toggle = container.querySelector(`[data-alternative-menu="${menu.id}"]`);
+      toggle?.setAttribute('aria-expanded', 'false');
+    }
+  }
+
+  function buildCandidateSubtreeTree(subtrees) {
+    const nodes = new Map(subtrees.map((subtree) => [subtree.path, { subtree, children: [] }]));
+    const roots = [];
+    for (const node of nodes.values()) {
+      const parent = nodes.get(parentCandidatePath(node.subtree.path));
+      if (parent) parent.children.push(node);
+      else roots.push(node);
+    }
+    const prune = (node) => {
+      node.children = node.children.map(prune).filter(Boolean).sort(compareSubtreeNodes);
+      return node.subtree.candidates.length > 0 || node.children.length > 0 ? node : null;
+    };
+    return roots.map(prune).filter(Boolean).sort(compareSubtreeNodes);
+  }
+
+  function parentCandidatePath(path) {
+    const separator = path.lastIndexOf('.');
+    return separator > 0 ? path.slice(0, separator) : '';
+  }
+
+  function compareSubtreeNodes(left, right) {
+    return left.subtree.path.localeCompare(right.subtree.path, undefined, { numeric: true });
+  }
+
+  function selectMappedCandidate(candidates, key) {
+    return candidates.find((candidate) => candidateKey(candidate) === key) || candidates[0] || null;
+  }
+
+  function candidateKey(candidate) {
+    return `${candidate.moduleName}.${candidate.typeName}`;
+  }
+
+  function formatCandidateName(candidate) {
+    return `${candidate.moduleName}.${candidate.typeName}`;
+  }
+
+  function formatCandidateScore(score) {
+    return `${Math.round(score * 100)}%`;
+  }
+
+  function safeDomId(value) {
+    return String(value).replace(/[^a-zA-Z0-9_-]+/g, '-');
+  }
+
+  function renderCandidateDetails(target, summary, selection) {
+    target.innerHTML = '';
+    if (!selection) {
+      target.textContent = 'Select a candidate to inspect evidence, diagnostics, ambiguities, matched paths, and bytes.';
       summary.textContent = 'None';
       return;
     }
-    summary.textContent = `${candidate.moduleName}.${candidate.typeName} · ${candidate.confidence} · ${Math.round(candidate.score * 100)}%`;
-    target.textContent = JSON.stringify({ sourceName, ...candidate }, null, 2);
+    const { candidate } = selection;
+    summary.textContent = `${selection.context} · ${formatCandidateName(candidate)} · ${formatCandidateScore(candidate.score)} · ${candidate.confidence}`;
+    target.append(
+      createCandidateDetailCard('Evidence', candidate.evidence.slice(0, 8).join('\n') || 'No evidence.'),
+      createCandidateDetailCard('Diagnostics', candidate.diagnostics.slice(0, 8).map((diagnostic) => `${diagnostic.severity}: ${diagnostic.message}`).join('\n') || 'No diagnostics.'),
+      createCandidateDetailCard('Ambiguities', candidate.ambiguities.slice(0, 8).join('\n') || 'No ambiguities.'),
+      createCandidateDetailCard('Matched paths', candidate.matchedPaths.slice(0, 12).map((path) => `${path.nodePath} -> ${path.schemaPath}`).join('\n') || 'No matched paths.'),
+      createCandidateDetailCard('Selected bytes', formatSelectedCandidateBytes(selection), true)
+    );
+  }
+
+  function createCandidateDetailCard(label, value, bytes = false) {
+    const section = root.document.createElement('section');
+    section.className = `ar-key-value${bytes ? ' ar-key-value-bytes' : ''}`;
+    const heading = root.document.createElement('h3');
+    heading.textContent = label;
+    const content = root.document.createElement('pre');
+    content.textContent = value;
+    section.append(heading, content);
+    return section;
+  }
+
+  function formatSelectedCandidateBytes(selection) {
+    if (!selection.bytes || selection.bytes.length === 0) return `${selection.context}: encoded bytes are not available.`;
+    return Array.from(selection.bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
   }
 
   function renderLogs(target, logs) {

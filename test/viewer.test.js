@@ -46,6 +46,14 @@ test('the viewer uses the PkiStudio desktop presentation', () => {
   assert.match(viewerSource, /class="ar-detail-pane" aria-label="Selected candidate details"/);
   assert.match(viewerSource, /class="ar-log-pane" aria-label="Local API log"/);
   assert.match(viewerSource, /id="arSelectedCandidateSummary"/);
+  assert.match(viewerSource, /id="arCandidates" class="ar-scroll ar-candidate-tree"/);
+  assert.match(viewerSource, /id="arCandidateNotice" class="ar-notice"/);
+  assert.match(viewerSource, /function renderRootCandidateNode/);
+  assert.match(viewerSource, /function renderSubtreeCandidateNode/);
+  assert.match(viewerSource, /function renderCandidateAlternatives/);
+  assert.match(viewerSource, /createCandidateDetailCard\('Evidence'/);
+  assert.match(viewerSource, /createCandidateDetailCard\('Selected bytes'/);
+  assert.doesNotMatch(viewerSource, /class="ar-candidate"|JSON\.stringify\(\{ sourceName, \.\.\.candidate/);
   assert.match(viewerSource, /aria-pressed="false"/);
   assert.match(viewerSource, /function initializeWorkspaceResizer/);
   assert.match(viewerSource, /function initializeSelectedPaneResizer/);
@@ -64,6 +72,11 @@ test('the viewer uses the PkiStudio desktop presentation', () => {
   assert.match(styles, /--ar-chrome-glass:/);
   assert.match(styles, /--ar-selection-border:/);
   assert.match(styles, /\.ar-dereditor-host/);
+  assert.match(styles, /\.ar-candidate-tree/);
+  assert.match(styles, /\.ar-tree-alternatives/);
+  assert.match(styles, /\.ar-tree-icon-branch::before/);
+  assert.match(styles, /\.ar-tree-selected/);
+  assert.match(styles, /\.ar-key-value-bytes/);
   assert.match(styles, /\.ar-corpus-dialog > section/);
   assert.doesNotMatch(styles, /https?:\/\//);
 });
