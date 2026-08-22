@@ -56,6 +56,12 @@ edits, then converts them back to repository-owned neutral TLV nodes for
 matching. DerEditor's local file, clipboard, save, edit, tree, Tools, Close, and
 About features remain owned by that dependency.
 
+The Resolver shell owns candidate presentation. It follows the approved ASN.1
+Definition Sifter tree surface: root and subtree selections expose alternatives
+through their icons, while selected evidence, diagnostics, ambiguities, matched
+paths, and encoded bytes are grouped into labeled cards. Candidate data and
+selection behavior remain backed by this repository's report model.
+
 ## Reference boundary
 
 The candidate behavior and report shape use

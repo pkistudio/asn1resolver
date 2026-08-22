@@ -90,8 +90,11 @@ icon published by the installed DerEditor package. The document pane is the
 editable DerEditor Viewer, including its Load, Save, Close, Tools, and About
 menus. Resolver candidates refresh after DerEditor loads or changes a document.
 Corpora and Resolver About are available beside the application name in the top
-toolbar. Drag the pane separators, or focus one and use the arrow, Home, and End
-keys, to resize the document, selected-candidate, and local-log areas.
+toolbar. The candidate pane uses a compact expandable tree with definition
+alternatives, scores, confidence, and subtree paths. The selected pane presents
+evidence, diagnostics, ambiguities, matched paths, and bytes as separate cards.
+Drag the pane separators, or focus one and use the arrow, Home, and End keys, to
+resize the document, selected-candidate, and local-log areas.
 
 The same local-only viewer is deployed to
 [GitHub Pages](https://pkistudio.github.io/asn1resolver/). Pages receives only
