@@ -237,4 +237,6 @@ document. The Resolver shell supports session-local definition corpora,
 candidate selection, and a local API log. Candidate results are presented as an
 expandable root/subtree tree with local alternative menus. The selected pane
 groups evidence, diagnostics, ambiguities, matched paths, and encoded bytes into
-labeled cards. It contains no remote-corpus API.
+labeled cards. Corpora can be added from a local file or the clipboard, edited,
+removed, reverted to the built-in corpus, and transferred as a local JSON file.
+It contains no remote-corpus API.
