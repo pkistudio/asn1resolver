@@ -62,6 +62,11 @@ through their icons, while selected evidence, diagnostics, ambiguities, matched
 paths, and encoded bytes are grouped into labeled cards. Candidate data and
 selection behavior remain backed by this repository's report model.
 
+The Corpora management surface follows the Definition Sifter dialog structure:
+local JSON load/save actions, file and clipboard additions, editing, removal,
+and revert operate only on session state. These controls do not introduce a
+remote corpus provider or any runtime connection API.
+
 ## Reference boundary
 
 The candidate behavior and report shape use

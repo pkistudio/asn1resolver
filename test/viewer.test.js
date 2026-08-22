@@ -54,6 +54,15 @@ test('the viewer uses the PkiStudio desktop presentation', () => {
   assert.match(viewerSource, /createCandidateDetailCard\('Evidence'/);
   assert.match(viewerSource, /createCandidateDetailCard\('Selected bytes'/);
   assert.doesNotMatch(viewerSource, /class="ar-candidate"|JSON\.stringify\(\{ sourceName, \.\.\.candidate/);
+  assert.match(viewerSource, /class="ar-corpora-header"/);
+  assert.match(viewerSource, /id="arLoadCorporaButton"[\s\S]+id="arSaveCorporaButton"[\s\S]+id="arCloseCorpusButton"/);
+  assert.match(viewerSource, /id="arAddCorpusMenu" class="ar-corpus-add-menu"/);
+  assert.match(viewerSource, />from File<\/button>[\s\S]+>from Clipboard<\/button>/);
+  assert.match(viewerSource, /id="arRevertCorporaButton"/);
+  assert.match(viewerSource, /id="arCorpusEditDialog" class="ar-corpus-edit-dialog"/);
+  assert.match(viewerSource, /function createSavedCorporaFile/);
+  assert.match(viewerSource, /function parseSavedCorporaFile/);
+  assert.doesNotMatch(viewerSource, /Read local definition file|>Reset<\/button>|>Add corpus<\/button>/);
   assert.match(viewerSource, /aria-pressed="false"/);
   assert.match(viewerSource, /function initializeWorkspaceResizer/);
   assert.match(viewerSource, /function initializeSelectedPaneResizer/);
@@ -77,7 +86,10 @@ test('the viewer uses the PkiStudio desktop presentation', () => {
   assert.match(styles, /\.ar-tree-icon-branch::before/);
   assert.match(styles, /\.ar-tree-selected/);
   assert.match(styles, /\.ar-key-value-bytes/);
-  assert.match(styles, /\.ar-corpus-dialog > section/);
+  assert.match(styles, /\.ar-corpora-panel/);
+  assert.match(styles, /\.ar-corpus-add-menu/);
+  assert.match(styles, /\.ar-corpus-row-summary/);
+  assert.match(styles, /\.ar-corpus-edit-panel/);
   assert.doesNotMatch(styles, /https?:\/\//);
 });
 

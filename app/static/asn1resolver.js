@@ -23,16 +23,20 @@
     requireBrowserDom();
     const mount = resolveMount(options.mount);
     const initialCorpus = core.createPkiComponentCorpus();
+    const initialCorpora = [{
+      id: 'builtin-pki-components',
+      name: 'PkiComponents',
+      sourceName: 'Built-in PkiComponents',
+      sourceText: core.pkiComponentDefinition,
+      corpus: initialCorpus,
+      builtin: true
+    }];
+    let nextCorpusId = 1;
     const state = {
       sourceName: null,
       report: null,
-      corpora: [{
-        name: 'PkiComponents',
-        sourceName: 'Built in',
-        sourceText: core.pkiComponentDefinition,
-        corpus: initialCorpus,
-        builtin: true
-      }],
+      corpora: cloneCorpora(initialCorpora),
+      editingCorpusId: null,
       logs: [],
       selectedCandidate: null,
       selectedSelection: null,
@@ -235,10 +239,52 @@
 
     elements.corpusButton.addEventListener('click', () => {
       renderCorpusList(elements.corpusList, state.corpora);
+      setCorpusStatus(elements.corpusStatus, `${state.corpora.length} corpus/corpora active.`);
       showDialog(elements.corpusDialog);
     });
     elements.closeCorpusButton.addEventListener('click', () => closeDialog(elements.corpusDialog));
-    elements.corpusFileButton.addEventListener('click', () => {
+    elements.saveCorporaButton.addEventListener('click', () => {
+      const contents = JSON.stringify(createSavedCorporaFile(state.corpora), null, 2);
+      void saveTextAsFile('corpora.json', contents).then((fileName) => {
+        setCorpusStatus(elements.corpusStatus, `Saved ${state.corpora.length} corpus/corpora to ${fileName}.`, 'success');
+        addLog('success', 'corpora saved', `${fileName}; ${state.corpora.length} corpus/corpora`);
+      }).catch((error) => {
+        if (error?.name === 'AbortError') {
+          setCorpusStatus(elements.corpusStatus, 'Save canceled.');
+          return;
+        }
+        setCorpusStatus(elements.corpusStatus, error.message, 'error');
+        addLog('error', 'corpora save failed', error.message);
+      });
+    });
+    elements.loadCorporaButton.addEventListener('click', () => {
+      elements.corporaJsonFile.value = '';
+      elements.corporaJsonFile.click();
+    });
+    elements.corporaJsonFile.addEventListener('change', () => {
+      const file = elements.corporaJsonFile.files?.[0];
+      if (!file) return;
+      void file.text().then((source) => {
+        state.corpora = parseSavedCorporaFile(source, file.name, () => `corpus-${nextCorpusId++}`);
+        renderCorpusList(elements.corpusList, state.corpora);
+        setCorpusStatus(elements.corpusStatus, `Loaded ${state.corpora.length} corpus/corpora from ${file.name}.`, 'success');
+        addLog('success', 'corpora loaded', `${file.name}; ${state.corpora.length} corpus/corpora`);
+        return refresh();
+      }).catch((error) => {
+        setCorpusStatus(elements.corpusStatus, error.message, 'error');
+        addLog('error', 'corpora load failed', error.message);
+      });
+    });
+    elements.addCorpusButton.addEventListener('click', (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      const willOpen = elements.addCorpusMenu.hidden;
+      closeCorpusAddMenu(elements);
+      elements.addCorpusMenu.hidden = !willOpen;
+      elements.addCorpusButton.setAttribute('aria-expanded', String(willOpen));
+    });
+    elements.addCorpusFromFileButton.addEventListener('click', () => {
+      closeCorpusAddMenu(elements);
       elements.corpusFile.value = '';
       elements.corpusFile.click();
     });
@@ -246,51 +292,106 @@
       const file = elements.corpusFile.files?.[0];
       if (!file) return;
       void file.text().then((source) => {
-        elements.corpusName.value = file.name.replace(/\.[^.]+$/, '') || file.name;
-        elements.corpusSource.value = source;
-      }).catch((error) => setCorpusStatus(elements.corpusStatus, error.message, 'error'));
-    });
-    elements.addCorpusButton.addEventListener('click', () => {
-      const name = elements.corpusName.value.trim();
-      const sourceText = elements.corpusSource.value;
-      try {
-        if (!name) throw new Error('Corpus name is required.');
-        if (!sourceText.trim()) throw new Error('ASN.1 definition source is required.');
-        if (state.corpora.some((entry) => entry.name.toLowerCase() === name.toLowerCase())) {
-          throw new Error(`Corpus name ${name} is already in use.`);
-        }
-        const corpus = core.parseAsn1DefinitionCorpus(sourceText);
-        state.corpora.push({ name, sourceName: 'Local input', sourceText, corpus, builtin: false });
-        elements.corpusName.value = '';
-        elements.corpusSource.value = '';
-        renderCorpusList(elements.corpusList, state.corpora);
-        setCorpusStatus(elements.corpusStatus, `Added ${name}.`, 'success');
-        addLog('success', 'corpus added', `${name}; ${corpus.modules.length} module(s)`);
-        void refresh().catch(() => {});
-      } catch (error) {
+        return addCorpusFromSource(file.name.replace(/\.[^.]+$/, '') || file.name, file.name, source);
+      }).catch((error) => {
         setCorpusStatus(elements.corpusStatus, error.message, 'error');
-        addLog('error', 'corpus rejected', error.message);
-      }
+        addLog('error', 'corpus file failed', error.message);
+      });
+    });
+    elements.addCorpusFromClipboardButton.addEventListener('click', () => {
+      closeCorpusAddMenu(elements);
+      void readClipboardText(root).then((source) => {
+        return addCorpusFromSource('Clipboard Corpus', 'Clipboard', source);
+      }).catch((error) => {
+        setCorpusStatus(elements.corpusStatus, error.message, 'error');
+        addLog('error', 'corpus clipboard failed', error.message);
+      });
+    });
+    elements.corpusDialog.addEventListener('click', (event) => {
+      if (!event.target.closest('.ar-corpus-add')) closeCorpusAddMenu(elements);
     });
     elements.corpusList.addEventListener('click', (event) => {
-      const button = event.target.closest('[data-remove-corpus]');
-      if (!button) return;
-      const index = Number(button.dataset.removeCorpus);
-      const entry = state.corpora[index];
-      if (!entry || entry.builtin) return;
-      state.corpora.splice(index, 1);
+      const editButton = event.target.closest('[data-edit-corpus]');
+      if (editButton) {
+        openCorpusEditDialog(editButton.dataset.editCorpus);
+        return;
+      }
+      const removeButton = event.target.closest('[data-remove-corpus]');
+      if (!removeButton) return;
+      const index = state.corpora.findIndex((entry) => entry.id === removeButton.dataset.removeCorpus);
+      if (index < 0) return;
+      const [entry] = state.corpora.splice(index, 1);
       renderCorpusList(elements.corpusList, state.corpora);
       setCorpusStatus(elements.corpusStatus, `Removed ${entry.name}.`, 'success');
       addLog('info', 'corpus removed', entry.name);
       void refresh().catch(() => {});
     });
-    elements.resetCorporaButton.addEventListener('click', () => {
-      state.corpora.splice(1);
+    elements.revertCorporaButton.addEventListener('click', () => {
+      state.corpora = cloneCorpora(initialCorpora);
       renderCorpusList(elements.corpusList, state.corpora);
-      setCorpusStatus(elements.corpusStatus, 'Restored the built-in PKI corpus.', 'success');
-      addLog('info', 'corpora reset', 'Built-in PKI corpus only');
+      setCorpusStatus(elements.corpusStatus, 'Restored the initial built-in corpora.', 'success');
+      addLog('info', 'corpora reverted', 'Built-in PkiComponents corpus only');
       void refresh().catch(() => {});
     });
+    elements.cancelCorpusEditButton.addEventListener('click', closeCorpusEditDialog);
+    elements.cancelCorpusEditHeaderButton.addEventListener('click', closeCorpusEditDialog);
+    elements.corpusEditForm.addEventListener('submit', (event) => {
+      event.preventDefault();
+      const entry = state.corpora.find((corpusEntry) => corpusEntry.id === state.editingCorpusId);
+      if (!entry) return;
+      const name = elements.corpusName.value.trim();
+      const sourceText = elements.corpusSource.value;
+      try {
+        if (!name) throw new Error('Corpus name is required.');
+        if (!sourceText.trim()) throw new Error('ASN.1 definition source is required.');
+        if (state.corpora.some((corpusEntry) => corpusEntry.id !== entry.id && corpusEntry.name.toLowerCase() === name.toLowerCase())) {
+          throw new Error(`Corpus name ${name} is already in use.`);
+        }
+        const corpus = core.parseAsn1DefinitionCorpus(sourceText);
+        Object.assign(entry, { name, sourceText, corpus });
+        renderCorpusList(elements.corpusList, state.corpora);
+        setCorpusStatus(elements.corpusStatus, `Saved ${name}.`, 'success');
+        addLog('success', 'corpus edited', `${name}; ${formatCorpusStats(entry)}`);
+        closeCorpusEditDialog();
+        void refresh().catch(() => {});
+      } catch (error) {
+        setCorpusStatus(elements.corpusEditStatus, error.message, 'error');
+        addLog('error', 'corpus edit failed', error.message);
+      }
+    });
+
+    async function addCorpusFromSource(name, sourceName, sourceText) {
+      name = name.trim();
+      if (!name) throw new Error('Corpus name is required.');
+      if (!sourceText.trim()) throw new Error('ASN.1 definition source is required.');
+      if (state.corpora.some((entry) => entry.name.toLowerCase() === name.toLowerCase())) {
+        throw new Error(`Corpus name ${name} is already in use.`);
+      }
+      const corpus = core.parseAsn1DefinitionCorpus(sourceText);
+      const entry = { id: `corpus-${nextCorpusId++}`, name, sourceName, sourceText, corpus, builtin: false };
+      state.corpora.push(entry);
+      renderCorpusList(elements.corpusList, state.corpora);
+      setCorpusStatus(elements.corpusStatus, `Added ${name}.`, 'success');
+      addLog('success', 'corpus added', `${name}; ${formatCorpusStats(entry)} from ${sourceName}`);
+      await refresh();
+    }
+
+    function openCorpusEditDialog(id) {
+      const entry = state.corpora.find((corpusEntry) => corpusEntry.id === id);
+      if (!entry) return;
+      state.editingCorpusId = id;
+      elements.corpusEditTitle.textContent = `Edit ${entry.name}`;
+      elements.corpusName.value = entry.name;
+      elements.corpusSource.value = entry.sourceText;
+      setCorpusStatus(elements.corpusEditStatus, `${formatCorpusStats(entry)} from ${entry.sourceName}.`);
+      showDialog(elements.corpusEditDialog);
+      elements.corpusName.focus();
+    }
+
+    function closeCorpusEditDialog() {
+      state.editingCorpusId = null;
+      closeDialog(elements.corpusEditDialog);
+    }
 
     elements.clearLogButton.addEventListener('click', () => {
       state.logs.length = 0;
@@ -372,19 +473,57 @@
           </section>
         </dialog>
         <dialog id="arCorpusDialog" class="ar-corpus-dialog">
-          <section>
-            <header><div><h2>Local corpora</h2><p>Definitions stay in this browser session.</p></div><button id="arCloseCorpusButton" type="button">Close</button></header>
-            <div id="arCorpusList" class="ar-corpus-list"></div>
-            <label>Name<input id="arCorpusName" type="text" autocomplete="off"></label>
-            <label>ASN.1 definitions<textarea id="arCorpusSource" rows="12" spellcheck="false"></textarea></label>
-            <div class="ar-dialog-actions">
-              <button id="arCorpusFileButton" type="button">Read local definition file</button>
-              <button id="arResetCorporaButton" type="button">Reset</button>
-              <button id="arAddCorpusButton" type="button">Add corpus</button>
+          <section class="ar-corpora-panel">
+            <header class="ar-corpora-header">
+              <div>
+                <p class="ar-corpora-name">Corpora</p>
+                <p class="ar-corpora-detail">Manage the ASN.1 definition corpora used for candidate resolution.</p>
+              </div>
+              <div class="ar-corpora-header-actions">
+                <button id="arLoadCorporaButton" type="button">Load</button>
+                <button id="arSaveCorporaButton" type="button">Save</button>
+                <button id="arCloseCorpusButton" type="button" aria-label="Close Corpora">Close</button>
+              </div>
+            </header>
+            <div class="ar-corpora-actions">
+              <div class="ar-corpus-add">
+                <button id="arAddCorpusButton" type="button" aria-haspopup="true" aria-expanded="false">Add</button>
+                <div id="arAddCorpusMenu" class="ar-corpus-add-menu" role="menu" hidden>
+                  <button id="arAddCorpusFromFileButton" type="button" role="menuitem">from File</button>
+                  <button id="arAddCorpusFromClipboardButton" type="button" role="menuitem">from Clipboard</button>
+                </div>
+              </div>
+              <button id="arRevertCorporaButton" type="button">Revert</button>
             </div>
+            <div id="arCorpusList" class="ar-corpus-list" aria-label="Managed corpora"></div>
             <p id="arCorpusStatus" class="ar-corpus-status" role="status"></p>
             <input id="arCorpusFile" type="file" accept=".asn,.asn1,.txt,text/plain" hidden>
+            <input id="arCorporaJsonFile" type="file" accept=".json,application/json" hidden>
           </section>
+        </dialog>
+        <dialog id="arCorpusEditDialog" class="ar-corpus-edit-dialog">
+          <form id="arCorpusEditForm" class="ar-corpus-edit-panel" method="dialog">
+            <header class="ar-corpora-header">
+              <div>
+                <p id="arCorpusEditTitle" class="ar-corpora-name">Edit Corpus</p>
+                <p class="ar-corpora-detail">Save validates the ASN.1 definitions before applying them.</p>
+              </div>
+              <button id="arCancelCorpusEditHeaderButton" type="button" aria-label="Cancel editing">Close</button>
+            </header>
+            <label class="ar-corpus-field">
+              <span>Name</span>
+              <input id="arCorpusName" type="text" autocomplete="off" required>
+            </label>
+            <label class="ar-corpus-field ar-corpus-source-field">
+              <span>ASN.1 definitions</span>
+              <textarea id="arCorpusSource" spellcheck="false" required></textarea>
+            </label>
+            <p id="arCorpusEditStatus" class="ar-corpus-status" role="status"></p>
+            <footer class="ar-corpus-edit-actions">
+              <button id="arCancelCorpusEditButton" type="button">Cancel</button>
+              <button id="arSaveCorpusEditButton" type="submit">Save</button>
+            </footer>
+          </form>
         </dialog>
       </main>`;
   }
@@ -431,11 +570,18 @@
       detailSummary: get('#arSelectedCandidateSummary'),
       clearLogButton: get('#arClearLogButton'), status: get('#arStatus'),
       corpusDialog: get('#arCorpusDialog'),
+      loadCorporaButton: get('#arLoadCorporaButton'), saveCorporaButton: get('#arSaveCorporaButton'),
       closeCorpusButton: get('#arCloseCorpusButton'), corpusList: get('#arCorpusList'),
-      corpusName: get('#arCorpusName'), corpusSource: get('#arCorpusSource'),
-      corpusFileButton: get('#arCorpusFileButton'), resetCorporaButton: get('#arResetCorporaButton'),
-      addCorpusButton: get('#arAddCorpusButton'), corpusStatus: get('#arCorpusStatus'),
-      corpusFile: get('#arCorpusFile')
+      addCorpusButton: get('#arAddCorpusButton'), addCorpusMenu: get('#arAddCorpusMenu'),
+      addCorpusFromFileButton: get('#arAddCorpusFromFileButton'),
+      addCorpusFromClipboardButton: get('#arAddCorpusFromClipboardButton'),
+      revertCorporaButton: get('#arRevertCorporaButton'), corpusStatus: get('#arCorpusStatus'),
+      corpusFile: get('#arCorpusFile'), corporaJsonFile: get('#arCorporaJsonFile'),
+      corpusEditDialog: get('#arCorpusEditDialog'), corpusEditForm: get('#arCorpusEditForm'),
+      corpusEditTitle: get('#arCorpusEditTitle'), corpusName: get('#arCorpusName'),
+      corpusSource: get('#arCorpusSource'), corpusEditStatus: get('#arCorpusEditStatus'),
+      cancelCorpusEditButton: get('#arCancelCorpusEditButton'),
+      cancelCorpusEditHeaderButton: get('#arCancelCorpusEditHeaderButton')
     };
   }
 
@@ -860,11 +1006,113 @@
   }
 
   function renderCorpusList(target, corpora) {
-    target.innerHTML = corpora.map((entry, index) => `
-      <div class="ar-corpus-entry">
-        <span><strong>${escapeHtml(entry.name)}</strong><small>${entry.corpus.modules.length} module(s) · ${entry.builtin ? 'built in' : 'session'}</small></span>
-        ${entry.builtin ? '' : `<button type="button" data-remove-corpus="${index}">Remove</button>`}
-      </div>`).join('');
+    if (corpora.length === 0) {
+      target.innerHTML = '<p class="ar-corpus-empty">No corpora are active. Revert restores the built-in PkiComponents corpus.</p>';
+      return;
+    }
+    target.innerHTML = corpora.map((entry) => `
+      <article class="ar-corpus-row">
+        <div class="ar-corpus-row-summary">
+          <strong>${escapeHtml(entry.name)}</strong>
+          <span>${entry.builtin ? 'Built-in' : 'Custom'} · ${escapeHtml(formatCorpusStats(entry))} · ${escapeHtml(entry.sourceName)}</span>
+        </div>
+        <div class="ar-corpus-row-actions">
+          <button type="button" data-edit-corpus="${escapeHtml(entry.id)}">Edit</button>
+          <button type="button" data-remove-corpus="${escapeHtml(entry.id)}">Remove</button>
+        </div>
+      </article>`).join('');
+  }
+
+  function formatCorpusStats(entry) {
+    const modules = entry.corpus.modules.length;
+    const types = entry.corpus.modules.reduce((sum, module) => sum + module.types.length, 0);
+    return `${modules} module(s) · ${types} type(s)`;
+  }
+
+  function cloneCorpora(corpora) {
+    return corpora.map((entry) => ({ ...entry }));
+  }
+
+  function createSavedCorporaFile(corpora) {
+    return {
+      version: 1,
+      corpora: corpora.map((entry) => ({
+        name: entry.name,
+        sourceName: entry.sourceName,
+        sourceText: entry.sourceText,
+        builtin: entry.builtin
+      }))
+    };
+  }
+
+  function parseSavedCorporaFile(source, sourceName, createId) {
+    let parsed;
+    try {
+      parsed = JSON.parse(source);
+    } catch (error) {
+      throw new Error(`Could not parse ${sourceName} as JSON: ${error.message}`);
+    }
+    if (!parsed || typeof parsed !== 'object' || parsed.version !== 1 || !Array.isArray(parsed.corpora)) {
+      throw new Error(`${sourceName} is not a supported corpora JSON file.`);
+    }
+    const corpora = [];
+    for (const [index, saved] of parsed.corpora.entries()) {
+      if (!saved || typeof saved !== 'object') throw new Error(`Corpus entry ${index + 1} is not an object.`);
+      const name = typeof saved.name === 'string' ? saved.name.trim() : '';
+      const sourceText = typeof saved.sourceText === 'string' ? saved.sourceText : '';
+      const entrySourceName = typeof saved.sourceName === 'string' && saved.sourceName.trim()
+        ? saved.sourceName.trim()
+        : sourceName;
+      if (!name) throw new Error(`Corpus entry ${index + 1} is missing a name.`);
+      if (!sourceText.trim()) throw new Error(`Corpus ${name} is missing ASN.1 definitions.`);
+      if (corpora.some((entry) => entry.name.toLowerCase() === name.toLowerCase())) {
+        throw new Error(`Corpus name ${name} is already in use.`);
+      }
+      corpora.push({
+        id: createId(),
+        name,
+        sourceName: entrySourceName,
+        sourceText,
+        corpus: core.parseAsn1DefinitionCorpus(sourceText),
+        builtin: Boolean(saved.builtin)
+      });
+    }
+    return corpora;
+  }
+
+  async function readClipboardText(context) {
+    if (!context.navigator?.clipboard?.readText) throw new Error('Clipboard reading is not available in this browser.');
+    const source = await context.navigator.clipboard.readText();
+    if (!source.trim()) throw new Error('Clipboard does not contain ASN.1 definitions.');
+    return source;
+  }
+
+  async function saveTextAsFile(fileName, text) {
+    if (typeof root.showSaveFilePicker === 'function') {
+      const handle = await root.showSaveFilePicker({
+        suggestedName: fileName,
+        types: [{ description: 'JSON files', accept: { 'application/json': ['.json'] } }]
+      });
+      const writable = await handle.createWritable();
+      await writable.write(new root.Blob([text], { type: 'application/json' }));
+      await writable.close();
+      return handle.name;
+    }
+    const url = root.URL.createObjectURL(new root.Blob([text], { type: 'application/json' }));
+    const link = root.document.createElement('a');
+    link.href = url;
+    link.download = fileName;
+    link.hidden = true;
+    root.document.body.append(link);
+    link.click();
+    link.remove();
+    root.URL.revokeObjectURL(url);
+    return fileName;
+  }
+
+  function closeCorpusAddMenu(elements) {
+    elements.addCorpusMenu.hidden = true;
+    elements.addCorpusButton.setAttribute('aria-expanded', 'false');
   }
 
   function setStatus(target, message, level) {
