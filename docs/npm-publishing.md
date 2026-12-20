@@ -52,9 +52,7 @@ command, an issue, or a pull request.
 
 ### 4. Create the first GitHub Release
 
-Run the **Release** workflow for numeric version `0.1.0`. The existing
-pre-automation `v0.1.0` tag is not a substitute for the numeric stable GitHub
-Release required by the npm workflow.
+The first publication used GitHub Release `0.1.0`. The historical `v0.1.0` tag alone does not satisfy the npm workflow. See the [release process](release-process.md) for new versions.
 
 ### 5. Run the first npm publication
 
@@ -93,12 +91,12 @@ provenance for this public package and repository.
 
 1. Prepare and merge the next version metadata and release notes.
 2. Wait for the Pages deployment on the exact `main` commit.
-3. Run **Release** with `confirmation: RELEASE`.
+3. Verify the automatic GitHub Release and its downloads for that commit.
 4. Run **Publish to npm** with `authentication: trusted` and
    `confirmation: NPM_RELEASE`.
 5. Verify the exact version from npm.
 
-Neither workflow runs automatically after a merge.
+The separate npm workflow still requires explicit confirmation.
 
 ### Dispatching from an agent Codespace
 
