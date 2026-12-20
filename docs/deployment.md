@@ -2,7 +2,7 @@
 
 ## Deployment model
 
-`.github/workflows/pages.yml` checks pull requests without publishing. Pushes
+`npm-publish.yml` calls `pages.yml` to validate pull requests without publishing. Pushes
 to `main` and manual Pages runs on `main` deploy the validated site. The validation job installs from the lockfile, audits
 production dependencies, runs the complete test and package-smoke suites,
 checks JavaScript syntax, enforces the offline boundary, and inspects the npm
@@ -23,8 +23,9 @@ expected site is:
 https://pkistudio.github.io/asn1resolver/
 ```
 
-A version increase on `main` also publishes a GitHub Release after successful
-verification of that exact commit. The same version deploys Pages only.
+After verifying that exact commit, a version increase on `main` publishes
+the GitHub Release, verifies its downloads and publishes the tested npm
+package. The same version deploys Pages only.
 See [release instructions](release-process.md).
 
 ## Local-only policy on Pages
