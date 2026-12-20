@@ -21,33 +21,59 @@ test('resolves stable release versions without a v prefix', async () => {
   await assert.rejects(resolveVersion('--version', 'v1.2.3'), /without a v prefix/);
 });
 
-test('release workflow requires an exact-commit Pages deployment and pre-merged metadata', async () => {
+test('requires confirmation and the committed version before retrying through Pages', async () => {
   const workflow = await fs.readFile(path.join(root, '.github', 'workflows', 'release.yml'), 'utf8');
-  assert.match(workflow, /workflow_dispatch:/);
-  assert.match(workflow, /contents: write/);
-  assert.match(workflow, /deployments: read/);
-  assert.match(workflow, /deployments\?sha=\$release_sha&environment=github-pages/);
-  assert.match(workflow, /deployment_state.*success/s);
-  assert.match(workflow, /prepare-release\.mjs resolve/);
-  assert.match(workflow, /prepare-release\.mjs apply/);
-  assert.match(workflow, /npm run pages:prepare/);
-  assert.match(workflow, /Require pre-merged version metadata/);
-  assert.match(workflow, /gh release create/);
-  assert.match(workflow, /--verify-tag/);
+  assert.match(workflow, /^  workflow_dispatch:$/m);
+  assert.doesNotMatch(workflow, /^  (push|pull_request|release|schedule):/m);
+  assert.match(workflow, /github\.event\.repository\.default_branch/);
+  assert.match(workflow, /"\$CONFIRMATION" != "RELEASE"/);
+  assert.match(workflow, /prepare-release\.mjs resolve --latest "\$latest" --increment "\$INCREMENT"/);
+  assert.match(workflow, /"\$version" != "\$current"/);
+  assert.match(workflow, /needs: resolve/);
+  assert.match(workflow, /uses: \.\/\.github\/workflows\/pages\.yml/);
+  assert.match(workflow, /release_version: \$\{\{ needs\.resolve\.outputs\.version \}\}/);
+  assert.doesNotMatch(workflow, /gh release create|git (tag|commit|push)|npm publish|secrets\./);
 });
 
-test('Pages workflow validates, deploys, and compares every published file', async () => {
+test('stages the checked site and delegates publication to one pinned workflow', async () => {
   const workflow = await fs.readFile(path.join(root, '.github', 'workflows', 'pages.yml'), 'utf8');
-  assert.match(workflow, /push:\n\s+branches:\n\s+- main/);
-  assert.match(workflow, /workflow_dispatch:/);
-  assert.match(workflow, /pages: write/);
-  assert.match(workflow, /id-token: write/);
-  assert.match(workflow, /npm run pages:prepare/);
-  assert.match(workflow, /actions\/upload-pages-artifact@v5/);
-  assert.match(workflow, /environment:\n\s+name: github-pages/);
-  assert.match(workflow, /actions\/deploy-pages@v5/);
-  assert.match(workflow, /find "\$source_dir" -type f -print0/);
-  assert.match(workflow, /cmp --silent "\$source_file" "\$target_file"/);
+  const [build, publish] = workflow.split('\n  publish:\n');
+  assert.ok(build && publish, 'The build and publish jobs must be separate');
+  assert.match(build, /push:\n\s+branches:\n\s+- main/);
+  assert.match(build, /pull_request:\n\s+branches:\n\s+- main/);
+  assert.match(build, /^  workflow_dispatch:$/m);
+  assert.match(build, /^  workflow_call:$/m);
+  assert.match(build, /github\.event\.repository\.default_branch/);
+  assert.match(build, /contents: read/);
+  assert.doesNotMatch(build, /: write/);
+  assert.match(build, /fetch-depth: 0/);
+  assert.match(build, /persist-credentials: false/);
+  assert.match(build, /github\.event\.before \|\| github\.event\.pull_request\.base\.sha/);
+  const stage = build.match(/uses: pkistudio\/managedrules\/actions\/stage-pages@([a-f0-9]{40})$/m);
+  assert.ok(stage && stage[1]);
+  assert.ok(build.includes('site: dist\n'));
+  for (const command of [
+    'node scripts/prepare-release.mjs apply "$version"', 'npm ci', 'npm test', 'npm run check',
+    'npm audit --omit=dev --audit-level=high', 'npm run test:package', 'npm run audit:offline',
+    'npm run pack:dry-run', 'npm run pages:prepare', "connect-src 'none'",
+    'git diff --check', 'git diff --exit-code'
+  ]) {
+    assert.ok(build.slice(0, build.indexOf(stage[0])).includes(command), command);
+  }
+  assert.match(publish, /needs: build/);
+  assert.match(publish, /contents: write/);
+  assert.match(publish, /pages: write/);
+  assert.match(publish, /id-token: write/);
+  assert.ok(publish.includes('uses: pkistudio/managedrules/.github/workflows/pages-release.yml@' + stage[1] + '\n'));
+  assert.match(publish, /product: ASN1-Resolver$/m);
+  assert.match(publish, /tag-prefix: ''$/m);
+  assert.match(publish, /standalone: false/);
+  assert.match(publish, /version: \$\{\{ needs\.build\.outputs\.version \}\}/);
+  assert.match(publish, /previous-version: \$\{\{ needs\.build\.outputs\.previous \}\}/);
+  assert.match(publish, /requested-version: \$\{\{ inputs\.release_version \|\| '' \}\}/);
+  assert.match(publish, /index-sha256: \$\{\{ needs\.build\.outputs\.sha \}\}/);
+  assert.match(publish, /artifact-id: \$\{\{ needs\.build\.outputs\.id \}\}/);
+  assert.doesNotMatch(workflow, /gh release create|git (tag|push)|npm publish|secrets\.|pull_request_target/);
 });
 
 test('npm workflow publishes only stable GitHub Releases with bootstrap or OIDC', async () => {
