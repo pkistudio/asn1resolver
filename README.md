@@ -10,7 +10,7 @@ The resolver and its standalone viewer run locally. Document bytes, ASN.1
 definitions, candidate reports, and OID lookups are not sent to a remote
 service.
 
-Current version: 0.1.3
+Current version: 0.1.4
 
 ## Independence
 
@@ -119,7 +119,7 @@ offline boundaries. Release preparation is documented in
 [npm publishing](docs/npm-publishing.md) and
 [GitHub prerequisite](docs/github-prerequisites.md) guides. Pages packaging and
 deployment are described in [the deployment guide](docs/deployment.md). The
-current notes are in [the v0.1.3 release notes](docs/releases/v0.1.3.md).
+current notes are in [the v0.1.4 release notes](docs/releases/v0.1.4.md).
 
 ## License
 
